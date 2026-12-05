@@ -13,6 +13,8 @@ export default function AdminContentPage() {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editContent, setEditContent] = useState('');
+  const [editTitleNe, setEditTitleNe] = useState('');
+  const [editContentNe, setEditContentNe] = useState('');
   const [editPublished, setEditPublished] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -29,6 +31,7 @@ export default function AdminContentPage() {
     twitter: '',
     tagline: '',
   });
+  const [contactFieldsNe, setContactFieldsNe] = useState({ address: '', address_cor: '', address_pro: '', tagline: '' });
 
   const fetchBlocks = useCallback(async () => {
     setLoading(true);
@@ -52,11 +55,21 @@ export default function AdminContentPage() {
     setActiveKey(block.key);
     setEditTitle(block.title || '');
     setEditContent(block.content || '');
+    const ne = block.translations?.ne ?? {};
+    setEditTitleNe(typeof ne.title === 'string' ? ne.title : '');
+    setEditContentNe(typeof ne.content === 'string' ? ne.content : '');
     setEditPublished(!!block.is_published);
 
     if (block.key === 'contact_info') {
       const meta = (block.metadata as Record<string, unknown>) || {};
       const social = (meta.social as Record<string, string>) || {};
+      const metaNe = (ne.metadata as Record<string, string>) || {};
+      setContactFieldsNe({
+        address: metaNe.address || '',
+        address_cor: metaNe.address_cor || '',
+        address_pro: metaNe.address_pro || '',
+        tagline: metaNe.tagline || '',
+      });
 
       setContactFields({
         phone: (meta.phone as string) || '',
@@ -81,6 +94,15 @@ export default function AdminContentPage() {
         title: editTitle,
         content: editContent,
         is_published: editPublished,
+        translations: {
+          ne: {
+            title: editTitleNe,
+            content: editContentNe,
+            ...(activeKey === 'contact_info'
+              ? { metadata: contactFieldsNe }
+              : {}),
+          },
+        },
       };
 
       if (activeKey === 'contact_info') {
@@ -189,6 +211,18 @@ export default function AdminContentPage() {
                   />
                 </div>
 
+                <fieldset className="space-y-4 rounded-xl border border-pcfi-green-200 bg-pcfi-green-50/50 p-4">
+                  <legend className="px-2 font-semibold text-pcfi-green-800">नेपाली अनुवाद</legend>
+                  <div>
+                    <label className="form-label">नेपाली शीर्षक</label>
+                    <input className="form-input" value={editTitleNe} onChange={(e) => setEditTitleNe(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="form-label">नेपाली सामग्री</label>
+                    <textarea className="form-input h-32 resize-y" value={editContentNe} onChange={(e) => setEditContentNe(e.target.value)} />
+                  </div>
+                </fieldset>
+
                 {activeKey === 'contact_info' && (
                   <div className="space-y-4 pt-4 border-t border-gray-100">
                     <p className="text-sm font-semibold text-gray-700">Contact Details</p>
@@ -232,6 +266,25 @@ export default function AdminContentPage() {
                         onChange={(e) => setContactFields((f) => ({ ...f, tagline: e.target.value }))}
                       />
                     </div>
+                    <fieldset className="space-y-3 rounded-xl border border-pcfi-green-200 bg-pcfi-green-50/50 p-4">
+                      <legend className="px-2 font-semibold text-pcfi-green-800">नेपाली सम्पर्क विवरण</legend>
+                      <div>
+                        <label className="form-label">ठेगाना</label>
+                        <input className="form-input" value={contactFieldsNe.address} onChange={(e) => setContactFieldsNe((f) => ({ ...f, address: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="form-label">कर्पोरेट कार्यालयको ठेगाना</label>
+                        <input className="form-input" value={contactFieldsNe.address_cor} onChange={(e) => setContactFieldsNe((f) => ({ ...f, address_cor: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="form-label">दर्ता कार्यालयको ठेगाना</label>
+                        <input className="form-input" value={contactFieldsNe.address_pro} onChange={(e) => setContactFieldsNe((f) => ({ ...f, address_pro: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="form-label">नारा</label>
+                        <input className="form-input" value={contactFieldsNe.tagline} onChange={(e) => setContactFieldsNe((f) => ({ ...f, tagline: e.target.value }))} />
+                      </div>
+                    </fieldset>
                     <p className="text-sm font-semibold text-gray-700 pt-2">Social Links</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {(['facebook', 'instagram', 'youtube', 'linkedin', 'tiktok', 'twitter'] as const).map((key) => (

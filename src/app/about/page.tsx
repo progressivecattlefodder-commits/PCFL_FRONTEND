@@ -8,6 +8,7 @@ import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import { ContentBlock, ContactInfo } from '@/types';
 import { IMAGE } from '@/lib/assets';
+import { useLanguage } from '@/lib/language-context';
 
 interface BoardMember {
   id: string | number;
@@ -15,6 +16,7 @@ interface BoardMember {
   title: string;
   status?: string;
   bio?: string;
+  translations?: { ne?: Record<string, unknown> };
   image_url?: string;
   sort_order?: number;
   is_published?: boolean;
@@ -24,8 +26,10 @@ interface EmployeeUser {
   id: string | number;
   email?: string;
   full_name: string;
+  full_name_ne?: string;
   role?: string;
   title: string;
+  title_ne?: string;
   status?: string;
   is_active?: boolean;
   avatar_url?: string;
@@ -76,9 +80,9 @@ const FALLBACK_BOARD_MEMBERS: BoardMember[] = [
 ];
 
 // Employee server-data switch
-// true  = fetch employees from the server
-// false = use FALLBACK_EMPLOYEES only
-const USE_SERVER_EMPLOYEES = false;
+// Public employee cards use the admin-managed records; the local list remains
+// available as a fallback if the API is asleep or has no public employees.
+const USE_SERVER_EMPLOYEES = true;
 
 // Fallback Employees Data
 const FALLBACK_EMPLOYEES: EmployeeUser[] = [
@@ -141,6 +145,18 @@ const FALLBACK_EMPLOYEES: EmployeeUser[] = [
   
 ];
 
+const FALLBACK_CONTACT: ContactInfo = {
+  phone: '+977-9714503903',
+  phone_cor: '+977-9714503903 / +977-9714503906 / 01 5930425',
+  phone_pro: '+977-9855089486',
+  email: 'progressive2078cattle@gmail.com',
+  address_cor: 'Chapali, Budhanilkantha-03, Kathmandu',
+  address_pro: 'Sarlahi, Madhesh, Nepal',
+  address: 'Chapali, Budhanilkantha-03, Kathmandu',
+  social: {},
+  tagline: 'Healthy Cow, Happy Farmer',
+};
+
 // Helper to resolve absolute image URLs
 const resolveImageUrl = (url?: string) => {
   if (!url) return '';
@@ -180,6 +196,7 @@ const staggerContainer = {
 };
 
 function BoardMemberCard({ member }: { member: BoardMember }) {
+  const { t, text } = useLanguage();
   const resolvedUrl = resolveImageUrl(member.image_url);
   const [imgSrc, setImgSrc] = useState<string>(resolvedUrl);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -208,7 +225,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
         {imgSrc && !hasError ? (
           <Image
             src={imgSrc}
-            alt={member.full_name}
+            alt={text(member.full_name, member.translations?.ne, 'full_name')}
             fill
             sizes="128px"
             className="object-cover object-top group-hover:scale-105 transition-transform duration-500 ease-out"
@@ -217,7 +234,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
           />
         ) : (
           <span className="text-3xl font-bold text-pcfi-green-700 font-display">
-            {member.full_name.charAt(0)}
+            {text(member.full_name, member.translations?.ne, 'full_name').charAt(0)}
           </span>
         )}
       </div>
@@ -226,11 +243,11 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
       <div className="text-center mb-4">
         <h3 className="font-display text-xl font-bold text-pcfi-green-900 leading-snug">
           {statusPrefix && <span className="font-medium">{statusPrefix}</span>}
-          {member.full_name}
+          {text(member.full_name, member.translations?.ne, 'full_name')}
         </h3>
 
         <p className="text-xs font-semibold uppercase tracking-wider text-pcfi-gold-600 mt-1">
-          {member.title}
+          {text(member.title, member.translations?.ne, 'title')}
         </p>
       </div>
 
@@ -242,7 +259,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
               showFullBio ? '' : 'line-clamp-4'
             }`}
           >
-            {member.bio}
+            {text(member.bio, member.translations?.ne, 'bio')}
           </p>
 
           {member.bio.length > 140 && (
@@ -254,7 +271,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
               }}
               className="mt-3 text-xs font-semibold text-pcfi-green-700 hover:text-pcfi-green-900 inline-flex items-center gap-1 focus:outline-none"
             >
-              <span>{showFullBio ? 'Read Less' : 'Read Full Bio'}</span>
+              <span>{showFullBio ? t('Read Less') : t('Read Full Bio')}</span>
               <span className="text-base leading-none">
                 {showFullBio ? '↑' : '→'}
               </span>
@@ -267,6 +284,8 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
 }
 
 function EmployeeCard({ employee }: { employee: EmployeeUser }) {
+  const { language, t } = useLanguage();
+  const employeeName = language === 'ne' ? employee.full_name_ne || employee.full_name : employee.full_name;
   const resolvedUrl = resolveImageUrl(employee.avatar_url);
   const [avatarSrc, setAvatarSrc] = useState<string>(resolvedUrl);
   const [hasError, setHasError] = useState(false);
@@ -289,7 +308,7 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
         {avatarSrc && !hasError ? (
           <Image
             src={avatarSrc}
-            alt={employee.full_name || 'Team Member'}
+            alt={employeeName || 'Team Member'}
             fill
             sizes="80px"
             className="object-cover group-hover:scale-110 transition-transform duration-300"
@@ -298,7 +317,7 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
           />
         ) : (
           <span className="text-xl font-bold text-pcfi-green-800 font-display">
-            {employee.full_name?.charAt(0) || 'E'}
+            {employeeName?.charAt(0) || 'E'}
           </span>
         )}
       </div>
@@ -310,13 +329,13 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
               {statusPrefix}
             </span>
           )}
-          {employee.full_name}
+          {employeeName}
         </h4>
 
         <div className="flex items-center gap-1.5 text-xs text-pcfi-green-700 font-medium mt-1">
           <Briefcase className="w-3.5 h-3.5 shrink-0 text-pcfi-gold-600" />
           <span className="font-bold text-md text-pcfi-gold-600 truncate">
-            {employee.title}
+            {language === 'ne' ? employee.title_ne || t(employee.title) : employee.title}
           </span>
         </div>
       </div>
@@ -325,16 +344,16 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
 }
 
 export default function AboutPage() {
+  const { t, text } = useLanguage();
   const [blocks, setBlocks] = useState<Record<string, ContentBlock>>({});
-  const [contact, setContact] = useState<ContactInfo | null>(null);
-  const [boardMembers, setBoardMembers] = useState<BoardMember[]>([]);
-  const [employees, setEmployees] = useState<EmployeeUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [contact, setContact] = useState<ContactInfo | null>(FALLBACK_CONTACT);
+  const [contactNe, setContactNe] = useState<Record<string, unknown>>({});
+  const [boardMembers, setBoardMembers] = useState<BoardMember[]>(FALLBACK_BOARD_MEMBERS);
+  const [employees, setEmployees] = useState<EmployeeUser[]>(FALLBACK_EMPLOYEES);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const fetchAllData = async () => {
-      setIsLoading(true);
-
       try {
         /*
          * Employee data:
@@ -400,6 +419,8 @@ export default function AboutPage() {
         // Contact data
         if (contactRes?.data?.metadata) {
           setContact(contactRes.data.metadata as ContactInfo);
+          const nepaliMetadata = contactRes.data.translations?.ne?.metadata;
+          if (nepaliMetadata && typeof nepaliMetadata === 'object') setContactNe(nepaliMetadata);
         } else if (contactRes?.metadata) {
           setContact(contactRes.metadata as ContactInfo);
         }
@@ -462,14 +483,14 @@ export default function AboutPage() {
             variants={fadeInUp}
             className="text-pcfi-gold-400 font-semibold text-sm uppercase tracking-widest mb-2"
           >
-            Get to Know Us
+            {t('Get to Know Us')}
           </motion.p>
 
           <motion.h1
             variants={fadeInUp}
             className="font-display text-3xl md:text-5xl font-bold text-white"
           >
-            About Us
+            {t('About Us')}
           </motion.h1>
         </motion.div>
       </section>
@@ -484,18 +505,18 @@ export default function AboutPage() {
       >
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <p className="section-subheading">
-            Who We Are
+            {t('Who We Are')}
           </p>
 
           <h2 className="section-heading">
-            {blocks.about_company?.title || 'About PCFL'}
+            {text(blocks.about_company?.title || 'About PCFL', blocks.about_company?.translations?.ne, 'title')}
           </h2>
 
           <p className="text-gray-600 leading-relaxed text-lg">
             {isLoading
-              ? 'Loading…'
-              : blocks.about_company?.content ||
-                'PCFL Ltd. is a trusted manufacturer of high-quality bale silage, dedicated to improving livestock nutrition and supporting sustainable agricultural practices.'}
+              ? t('Loading…')
+              : text(blocks.about_company?.content ||
+                'PCFL Ltd. is a trusted manufacturer of high-quality bale silage, dedicated to improving livestock nutrition and supporting sustainable agricultural practices.', blocks.about_company?.translations?.ne, 'content')}
           </p>
         </div>
       </motion.section>
@@ -539,16 +560,16 @@ export default function AboutPage() {
               className="lg:order-1"
             >
               <p className="section-subheading">
-                Leadership
+                {t('Leadership')}
               </p>
 
               <h2 className="section-heading">
-                Message from our Chairman
+                {t('Message from our Chairman')}
               </h2>
 
               <blockquote className="text-gray-700 text-lg leading-relaxed italic border-l-4 border-pcfi-gold-500 pl-6">
-                {blocks.chairman_message?.content ||
-                  '"At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions."'}
+                {text(blocks.chairman_message?.content ||
+                  '"At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions."', blocks.chairman_message?.translations?.ne, 'content')}
               </blockquote>
             </motion.div>
 
@@ -568,11 +589,11 @@ export default function AboutPage() {
 
           <div className="text-center mb-12">
             <p className="section-subheading">
-              Our Purpose
+              {t('Our Purpose')}
             </p>
 
             <h2 className="section-heading">
-              Mission & Vision
+              {t('Mission & Vision')}
             </h2>
           </div>
 
@@ -587,12 +608,12 @@ export default function AboutPage() {
               </div>
 
               <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">
-                {blocks.mission?.title || 'Our Mission'}
+                {text(blocks.mission?.title || 'Our Mission', blocks.mission?.translations?.ne, 'title')}
               </h3>
 
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                {blocks.mission?.content ||
-                  'To produce and deliver high-quality, scientifically formulated and sustainable silage and livestock feed that enhance animal health, productivity and farm profitability while establishing Nepal as atrusted source of premium livestock nutrition products in domestic and international markets.'}
+                {text(blocks.mission?.content ||
+                  'To produce and deliver high-quality, scientifically formulated and sustainable silage and livestock feed that enhance animal health, productivity and farm profitability while establishing Nepal as atrusted source of premium livestock nutrition products in domestic and international markets.', blocks.mission?.translations?.ne, 'content')}
               </p>
             </motion.div>
 
@@ -605,12 +626,12 @@ export default function AboutPage() {
               </div>
 
               <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">
-                {blocks.vision?.title || 'Our Vision'}
+                {text(blocks.vision?.title || 'Our Vision', blocks.vision?.translations?.ne, 'title')}
               </h3>
 
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                {blocks.vision?.content ||
-                  'To become a leading and trusted livestock nutrition company from Nepal by transforming dairy and livestock farming through superior nutrition, innovation, quality, sustainability and access to international markets.'}
+                {text(blocks.vision?.content ||
+                  'To become a leading and trusted livestock nutrition company from Nepal by transforming dairy and livestock farming through superior nutrition, innovation, quality, sustainability and access to international markets.', blocks.vision?.translations?.ne, 'content')}
               </p>
             </motion.div>
 
@@ -625,11 +646,11 @@ export default function AboutPage() {
 
             <div className="text-center mb-12">
               <p className="section-subheading">
-                Governance & Strategy
+                {t('Governance & Strategy')}
               </p>
 
               <h2 className="section-heading">
-                Board of Directors
+                {t('Board of Directors')}
               </h2>
             </div>
 
@@ -659,11 +680,11 @@ export default function AboutPage() {
 
             <div className="text-center mb-12">
               <p className="section-subheading">
-                Dedicated Team
+                {t('Dedicated Team')}
               </p>
 
               <h2 className="section-heading">
-                Meet Our Team
+                {t('Meet Our Team')}
               </h2>
             </div>
 
@@ -698,11 +719,11 @@ export default function AboutPage() {
           <div className="max-w-4xl mx-auto px-4 text-center">
 
             <h2 className="section-heading">
-              Get in Touch
+              {t('Get in Touch')}
             </h2>
 
             <p className="text-gray-500 mb-8">
-              We'd love to hear from you.
+              {t("We'd love to hear from you.")}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -733,7 +754,7 @@ export default function AboutPage() {
                 <MapPin className="w-6 h-6 text-pcfi-green-600 mb-2" />
 
                 <span className="text-sm text-gray-700">
-                  {contact.address}
+                  {text(contact.address, contactNe, 'address')}
                 </span>
               </div>
 

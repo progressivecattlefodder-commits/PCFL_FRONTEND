@@ -25,6 +25,7 @@ import {
 import toast from 'react-hot-toast';
 
 import { api } from '@/lib/api';
+import { getImageUploadError } from '@/lib/upload-validation';
 import type {
   ApiResponse,
   GalleryItem,
@@ -41,6 +42,9 @@ interface GalleryForm {
   category: string;
   sort_order: number;
   is_published: boolean;
+  title_ne: string;
+  description_ne: string;
+  category_ne: string;
 }
 
 const emptyForm: GalleryForm = {
@@ -50,6 +54,9 @@ const emptyForm: GalleryForm = {
   category: 'Production',
   sort_order: 0,
   is_published: true,
+  title_ne: '',
+  description_ne: '',
+  category_ne: '',
 };
 
 export default function AdminGalleryPage() {
@@ -110,6 +117,7 @@ export default function AdminGalleryPage() {
   // ============================================================
 
   const openEdit = (item: GalleryItem) => {
+    const ne = item.translations?.ne ?? {};
     setForm({
       title: item.title || '',
       description: item.description || '',
@@ -117,6 +125,9 @@ export default function AdminGalleryPage() {
       category: item.category || 'Production',
       sort_order: typeof item.sort_order === 'number' ? item.sort_order : 0,
       is_published: !!item.is_published,
+      title_ne: typeof ne.title === 'string' ? ne.title : '',
+      description_ne: typeof ne.description === 'string' ? ne.description : '',
+      category_ne: typeof ne.category === 'string' ? ne.category : '',
     });
 
     setEditingId(item.id);
@@ -131,6 +142,12 @@ export default function AdminGalleryPage() {
     const file = event.target.files?.[0];
 
     if (!file) {
+      return;
+    }
+    const validationError = getImageUploadError(file);
+    if (validationError) {
+      toast.error(validationError);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
 
@@ -176,11 +193,16 @@ export default function AdminGalleryPage() {
 
     try {
       let response: ApiResponse<GalleryItem>;
+      const { title_ne, description_ne, category_ne, ...englishForm } = form;
+      const payload = {
+        ...englishForm,
+        translations: { ne: { title: title_ne, description: description_ne, category: category_ne } },
+      };
 
       if (editingId) {
-        response = await api.updateGalleryItem(editingId, form);
+        response = await api.updateGalleryItem(editingId, payload);
       } else {
-        response = await api.createGalleryItem(form);
+        response = await api.createGalleryItem(payload);
       }
 
       if (response?.success || response?.data) {
@@ -408,9 +430,25 @@ export default function AdminGalleryPage() {
                   title: event.target.value,
                 }))
               }
-              placeholder="e.g. Corn Silage Process"
+              placeholder="e.g. Bale Silage Production"
             />
           </div>
+
+          <fieldset className="space-y-3 rounded-xl border border-pcfi-green-200 bg-pcfi-green-50/50 p-4">
+            <legend className="px-2 font-semibold text-pcfi-green-800">नेपाली अनुवाद</legend>
+            <div>
+              <label className="form-label">नेपाली शीर्षक</label>
+              <input className="form-input w-full" value={form.title_ne} onChange={(e) => setForm((current) => ({ ...current, title_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">नेपाली विवरण</label>
+              <textarea className="form-input w-full h-20 resize-none" value={form.description_ne} onChange={(e) => setForm((current) => ({ ...current, description_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">नेपाली श्रेणी</label>
+              <input className="form-input w-full" value={form.category_ne} onChange={(e) => setForm((current) => ({ ...current, category_ne: e.target.value }))} />
+            </div>
+          </fieldset>
 
           {/* IMAGE */}
           <div>
@@ -440,7 +478,7 @@ export default function AdminGalleryPage() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   onChange={handleImageUpload}
                   className="hidden"
                 />

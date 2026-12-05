@@ -9,6 +9,8 @@ import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import { Product } from '@/types';
 import IMAGE from '@/lib/assets';
+import { publicProductsSnapshot } from '@/lib/public-snapshot';
+import { useLanguage } from '@/lib/language-context';
 
 const getProductImage = (product: Product, index: number = 0) => {
   if (product.image_url) return product.image_url;
@@ -27,16 +29,23 @@ const getProductImage = (product: Product, index: number = 0) => {
 };
 
 export default function ProductDetailPage() {
+  const { language, t, text } = useLanguage();
   const params = useParams();
   const slug = params?.slug as string;
-  const [product, setProduct] = useState<Product | null>(null);
-  const [related, setRelated] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialProduct = publicProductsSnapshot.find((item) => item.slug === slug) ?? null;
+  const [product, setProduct] = useState<Product | null>(initialProduct);
+  const [related, setRelated] = useState<Product[]>(
+    publicProductsSnapshot.filter((item) => item.slug !== slug).slice(0, 3)
+  );
+  const [isLoading, setIsLoading] = useState(!initialProduct);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
-    setIsLoading(true);
+    const snapshotProduct = publicProductsSnapshot.find((item) => item.slug === slug) ?? null;
+    setProduct(snapshotProduct);
+    setRelated(publicProductsSnapshot.filter((item) => item.slug !== slug).slice(0, 3));
+    setIsLoading(!snapshotProduct);
     setNotFound(false);
     Promise.all([
       api.getPublicProduct(slug),
@@ -54,7 +63,9 @@ export default function ProductDetailPage() {
           setNotFound(true);
         }
       })
-      .catch(() => setNotFound(true))
+      .catch(() => {
+        if (!snapshotProduct) setNotFound(true);
+      })
       .finally(() => setIsLoading(false));
   }, [slug]);
 
@@ -77,12 +88,12 @@ export default function ProductDetailPage() {
     return (
       <PublicLayout>
         <div className="max-w-3xl mx-auto px-4 py-32 text-center">
-          <h1 className="font-display text-3xl font-bold text-gray-900 mb-3">Product Not Found</h1>
+          <h1 className="font-display text-3xl font-bold text-gray-900 mb-3">{t('Product Not Found')}</h1>
           <p className="text-gray-500 mb-8">
-            The product you're looking for doesn't exist or is no longer available.
+            {t("The product you're looking for doesn't exist or is no longer available.")}
           </p>
           <Link href="/products" className="btn-primary inline-flex">
-            <ArrowLeft className="w-4 h-4" /> Back to Products
+          <ArrowLeft className="w-4 h-4" /> {t('Back to Products')}
           </Link>
         </div>
       </PublicLayout>
@@ -101,10 +112,10 @@ export default function ProductDetailPage() {
             <ArrowLeft className="w-4 h-4" /> Back to Products
           </Link>
           <span className="bg-pcfi-gold-500 text-white text-xs font-semibold px-3 py-1 rounded-full">
-            {product.category}
+            {text(product.category, product.translations?.ne, 'category')}
           </span>
           <h1 className="font-display text-3xl md:text-4xl font-bold text-white mt-3">
-            {product.name}
+            {text(product.name, product.translations?.ne, 'name')}
           </h1>
         </div>
       </div>
@@ -115,7 +126,7 @@ export default function ProductDetailPage() {
           <div className="relative h-80 lg:h-[28rem] rounded-2xl overflow-hidden shadow-xl">
             <Image
               src={getProductImage(product)}
-              alt={product.name}
+              alt={text(product.name, product.translations?.ne, 'name')}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
@@ -126,18 +137,20 @@ export default function ProductDetailPage() {
           <div>
             {product.short_description && (
               <p className="text-lg text-gray-600 font-medium mb-6 leading-relaxed">
-                {product.short_description}
+                {text(product.short_description, product.translations?.ne, 'short_description')}
               </p>
             )}
             <p className="text-gray-600 leading-relaxed whitespace-pre-line mb-8">
-              {product.description}
+              {text(product.description, product.translations?.ne, 'description')}
             </p>
 
             {product.features && product.features.length > 0 && (
               <div className="mb-8">
-                <h3 className="font-display font-bold text-gray-900 mb-4">Key Features</h3>
+                <h3 className="font-display font-bold text-gray-900 mb-4">{t('Key Features')}</h3>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {product.features.map((feat, i) => (
+                  {(language === 'ne' && Array.isArray(product.translations?.ne?.features) && product.translations.ne.features.length > 0
+                    ? product.translations.ne.features as string[]
+                    : product.features).map((feat, i) => (
                     <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
                       <CheckCircle className="w-4 h-4 text-pcfi-green-600 mt-0.5 shrink-0" />
                       {feat}
@@ -149,13 +162,13 @@ export default function ProductDetailPage() {
 
             <div className="flex flex-wrap gap-4">
               <a href="tel: 01 5930425" className="btn-primary">
-                <Phone className="w-4 h-4" /> Contact Us Now
+                <Phone className="w-4 h-4" /> {t('Contact Us Now')}
               </a>
               <Link
                 href="/gallery"
                 className="inline-flex items-center gap-2 text-pcfi-green-700 font-semibold hover:text-pcfi-green-800 transition-colors"
               >
-                View Gallery <ArrowRight className="w-4 h-4" />
+                {t('View Gallery')} <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
@@ -164,14 +177,14 @@ export default function ProductDetailPage() {
         {/* Related products */}
         {related.length > 0 && (
           <div className="mt-20">
-            <h2 className="font-display text-2xl font-bold text-gray-900 mb-8">Related Products</h2>
+            <h2 className="font-display text-2xl font-bold text-gray-900 mb-8">{t('Related Products')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {related.map((p, idx) => (
                 <Link key={p.id} href={`/products/${p.slug}`} className="card group">
                   <div className="relative h-44 overflow-hidden">
                     <Image
                       src={getProductImage(p, idx)}
-                      alt={p.name}
+                      alt={text(p.name, p.translations?.ne, 'name')}
                       fill
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -179,10 +192,10 @@ export default function ProductDetailPage() {
                   </div>
                   <div className="p-5">
                     <p className="text-xs text-pcfi-gold-600 font-semibold uppercase tracking-wide mb-1">
-                      {p.category}
+                      {text(p.category, p.translations?.ne, 'category')}
                     </p>
                     <h3 className="font-display font-bold text-gray-900 group-hover:text-pcfi-green-700 transition-colors">
-                      {p.name}
+                      {text(p.name, p.translations?.ne, 'name')}
                     </h3>
                   </div>
                 </Link>

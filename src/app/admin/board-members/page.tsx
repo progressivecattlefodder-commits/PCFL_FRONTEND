@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, Eye, EyeOff, Edit, Trash2, X, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
+import { getImageUploadError } from '@/lib/upload-validation';
 
 interface BoardMember {
   id: string | number;
@@ -13,6 +14,7 @@ interface BoardMember {
   image_url?: string;
   sort_order?: number;
   is_published?: boolean;
+  translations?: { ne?: Record<string, unknown> };
 }
 
 // Helper to resolve absolute image paths dynamically
@@ -69,6 +71,9 @@ export default function AdminBoardMembersPage() {
     image_url: '',
     sort_order: 1,
     is_published: true,
+    title_ne: '',
+    bio_ne: '',
+    full_name_ne: '',
   });
 
   const fetchMembers = async () => {
@@ -99,6 +104,9 @@ export default function AdminBoardMembersPage() {
         image_url: member.image_url || '',
         sort_order: member.sort_order || 1,
         is_published: member.is_published ?? true,
+        title_ne: typeof member.translations?.ne?.title === 'string' ? member.translations.ne.title : '',
+        bio_ne: typeof member.translations?.ne?.bio === 'string' ? member.translations.ne.bio : '',
+        full_name_ne: typeof member.translations?.ne?.full_name === 'string' ? member.translations.ne.full_name : '',
       });
     } else {
       setEditingMember(null);
@@ -110,6 +118,9 @@ export default function AdminBoardMembersPage() {
         image_url: '',
         sort_order: members.length + 1,
         is_published: true,
+        title_ne: '',
+        bio_ne: '',
+        full_name_ne: '',
       });
     }
     setIsModalOpen(true);
@@ -118,6 +129,12 @@ export default function AdminBoardMembersPage() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = getImageUploadError(file);
+    if (validationError) {
+      alert(validationError);
+      e.target.value = '';
+      return;
+    }
 
     setIsUploading(true);
     try {
@@ -136,11 +153,13 @@ export default function AdminBoardMembersPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const { title_ne, bio_ne, full_name_ne, ...englishFields } = formData;
+    const payload = { ...englishFields, translations: { ne: { full_name: full_name_ne, title: title_ne, bio: bio_ne } } };
     try {
       if (editingMember) {
-        await api.updateBoardMember(editingMember.id, formData);
+        await api.updateBoardMember(editingMember.id, payload);
       } else {
-        await api.createBoardMember(formData);
+        await api.createBoardMember(payload);
       }
       setIsModalOpen(false);
       fetchMembers();
@@ -328,6 +347,7 @@ export default function AdminBoardMembersPage() {
                   />
                 </div>
               </div>
+              <input type="text" value={formData.full_name_ne} onChange={(e) => setFormData({ ...formData, full_name_ne: e.target.value })} placeholder="नेपाली नाम" className="w-full px-3 py-2 bg-pcfi-green-50 border border-pcfi-green-200 rounded-xl text-sm" />
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">Title / Designation</label>
@@ -339,6 +359,7 @@ export default function AdminBoardMembersPage() {
                   placeholder="e.g. Chairman / Director"
                   className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pcfi-green-600"
                 />
+                <input type="text" value={formData.title_ne} onChange={(e) => setFormData({ ...formData, title_ne: e.target.value })} placeholder="नेपाली पद" className="mt-2 w-full px-3 py-2 bg-pcfi-green-50 border border-pcfi-green-200 rounded-xl text-sm" />
               </div>
 
               <div>
@@ -356,7 +377,7 @@ export default function AdminBoardMembersPage() {
                     {isUploading ? 'Uploading...' : 'Upload'}
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
                       onChange={handleFileUpload}
                       className="hidden"
                       disabled={isUploading}
@@ -382,6 +403,7 @@ export default function AdminBoardMembersPage() {
                   placeholder="Enter board member bio..."
                   className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pcfi-green-600"
                 />
+                <textarea rows={4} value={formData.bio_ne} onChange={(e) => setFormData({ ...formData, bio_ne: e.target.value })} placeholder="नेपाली जीवनी" className="mt-2 w-full px-3 py-2 bg-pcfi-green-50 border border-pcfi-green-200 rounded-xl text-sm" />
               </div>
 
               <div className="flex items-center justify-between pt-2">

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Menu, X, ChevronDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import { IMAGE } from '@/lib/assets';
+import { useLanguage } from '@/lib/language-context';
 
 const navLinks = [
   { label: 'Home', href: '/' },
@@ -25,6 +26,7 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const { language, setLanguage, t } = useLanguage();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -74,7 +76,7 @@ export default function Navbar() {
                     href={link.href}
                     className="flex items-center gap-1 text-white hover:text-pcfi-gold-300 px-3 py-2 text-sm font-medium transition-colors"
                   >
-                    {link.label}
+                    {t(link.label)}
                     <ChevronDown className="w-3.5 h-3.5" />
                   </Link>
                   {activeDropdown === link.label && (
@@ -85,7 +87,7 @@ export default function Navbar() {
                           href={child.href}
                           className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-pcfi-green-50 hover:text-pcfi-green-700 transition-colors"
                         >
-                          {child.label}
+                          {t(child.label)}
                         </Link>
                       ))}
                     </div>
@@ -97,10 +99,18 @@ export default function Navbar() {
                   href={link.href}
                   className="text-white hover:text-pcfi-gold-300 px-3 py-2 text-sm font-medium transition-colors"
                 >
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               )
             )}
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}
+              className="ml-2 rounded-md border border-pcfi-green-300/60 px-3 py-2 text-sm font-semibold text-white hover:bg-pcfi-green-700 transition-colors"
+              aria-label={language === 'en' ? 'Switch to Nepali' : 'Switch to English'}
+            >
+              {language === 'en' ? 'नेपाली' : 'English'}
+            </button>
           </div>
 
           {/* Mobile Menu Button */}
@@ -124,7 +134,7 @@ export default function Navbar() {
                   className="block text-white hover:text-pcfi-gold-300 py-2 text-sm font-medium"
                   onClick={() => setIsOpen(false)}
                 >
-                  {link.label}
+                  {t(link.label)}
                 </Link>
                 {link.children && (
                   <div className="pl-4 space-y-1">
@@ -135,13 +145,23 @@ export default function Navbar() {
                         className="block text-pcfi-green-200 hover:text-white py-1.5 text-sm"
                         onClick={() => setIsOpen(false)}
                       >
-                        {child.label}
+                        {t(child.label)}
                       </Link>
                     ))}
                   </div>
                 )}
               </div>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setLanguage(language === 'en' ? 'ne' : 'en');
+                setIsOpen(false);
+              }}
+              className="block w-full text-left text-white font-semibold py-2 mt-2 border-t border-pcfi-green-700"
+            >
+              {language === 'en' ? 'नेपाली' : 'English'}
+            </button>
           </div>
         </div>
       )}

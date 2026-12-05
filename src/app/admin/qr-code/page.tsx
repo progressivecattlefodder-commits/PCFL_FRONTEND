@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { QrCode, Smartphone, Monitor, RefreshCw, ExternalLink, ShieldCheck, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
-import axios from 'axios';
+import { api } from '@/lib/api';
 
 interface ScanLog {
   id: string;
@@ -37,9 +37,10 @@ export default function QrAdminPage() {
   const fetchAnalytics = async () => {
     try {
       setLoading(true);
-      const res = await axios.get('/api/admin/qr');
-      setData(res.data);
-      setTargetUrl(res.data.qr_info.target_url);
+      const res = await api.getQrAnalytics();
+      const analytics: QrData = res.data ?? res;
+      setData(analytics);
+      setTargetUrl(analytics.qr_info.target_url);
     } catch (err) {
       toast.error('Failed to load QR code analytics');
     } finally {
@@ -55,7 +56,7 @@ export default function QrAdminPage() {
     e.preventDefault();
     try {
       setUpdating(true);
-      await axios.put('/api/admin/qr', { new_target_url: targetUrl });
+      await api.updateQrTarget(targetUrl);
       toast.success('Dynamic destination updated successfully!');
       fetchAnalytics();
     } catch (err) {

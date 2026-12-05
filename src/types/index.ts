@@ -8,7 +8,9 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
+  full_name_ne?: string;
   title: string;
+  title_ne?: string;
   role: UserRole;
   is_active: boolean;
   avatar_url?: string;
@@ -22,6 +24,7 @@ export interface BoardMember {
   full_name: string;
   title: string;
   bio?: string;
+  translations?: { ne?: Record<string, unknown> };
   image_url?: string;
   sort_order: number;
   is_published: boolean;
@@ -41,6 +44,7 @@ export interface Product {
   is_published: boolean;
   sort_order: number;
   features: string[];
+  translations?: { ne?: Record<string, unknown> };
   created_at: string;
   updated_at: string;
   created_by: string;
@@ -52,6 +56,7 @@ export interface GalleryItem {
   description?: string;
   image_url: string;
   category?: string;
+  translations?: { ne?: Record<string, unknown> };
   sort_order: number;
   is_published: boolean;
   created_at?: string;
@@ -66,6 +71,7 @@ export interface ContentBlock {
   content: string;
   content_type: string;
   metadata: Record<string, unknown>;
+  translations?: { ne?: Record<string, unknown> };
   is_published: boolean;
   updated_at: string;
   updated_by?: string;
@@ -80,6 +86,7 @@ export interface HeroSection {
   primary_cta_link: string;
   secondary_cta_text: string;
   secondary_cta_link: string;
+  translations?: { ne?: Record<string, unknown> };
   background_image_url?: string;
   is_active: boolean;
   updated_at: string;
@@ -101,7 +108,6 @@ export interface ApiResponse<T = unknown> {
 }
 
 export interface LoginResponse {
-  token: string;
   user: User;
 }
 

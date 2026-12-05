@@ -1,11 +1,10 @@
 import axios, { AxiosInstance } from 'axios';
-import Cookies from 'js-cookie';
 
 import type { ApiResponse, GalleryItem } from '@/types';
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  'https://pcfl-backend.onrender.com';
+// Keep browser requests on this origin. Next's rewrite forwards /api/* to Rust,
+// so callers avoid direct cross-origin traffic and CORS differences between www.
+const BASE_URL = '';
 
 /**
  * Generic record used for flexible API payloads.
@@ -28,7 +27,9 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
+  full_name_ne?: string;
   title: string;
+  title_ne?: string;
   role: UserRole;
   is_active: boolean;
   avatar_url?: string;
@@ -42,6 +43,7 @@ export interface BoardMember {
   full_name: string;
   title: string;
   bio?: string;
+  translations?: { ne?: Record<string, unknown> };
   image_url?: string;
   sort_order: number;
   is_published: boolean;
@@ -61,6 +63,7 @@ export interface Product {
   is_published: boolean;
   sort_order: number;
   features: string[];
+  translations?: { ne?: Record<string, unknown> };
   created_at: string;
   updated_at: string;
   created_by: string;
@@ -73,6 +76,7 @@ export interface ContentBlock {
   content: string;
   content_type: string;
   metadata: Record<string, unknown>;
+  translations?: { ne?: Record<string, unknown> };
   is_published: boolean;
   updated_at: string;
   updated_by?: string;
@@ -87,6 +91,7 @@ export interface HeroSection {
   primary_cta_link: string;
   secondary_cta_text: string;
   secondary_cta_link: string;
+  translations?: { ne?: Record<string, unknown> };
   background_image_url?: string;
   is_active: boolean;
   updated_at: string;
@@ -121,7 +126,6 @@ export interface ContactInfo {
 }
 
 export interface LoginResponse {
-  token: string;
   user: User;
 }
 
@@ -134,20 +138,11 @@ class ApiClient {
   constructor() {
     this.client = axios.create({
       baseURL: BASE_URL,
+      timeout: 90_000,
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
-    });
-
-    // Attach authentication token to requests
-    this.client.interceptors.request.use((config) => {
-      const token = Cookies.get('auth_token');
-
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-
-      return config;
     });
 
     // Handle unauthorized responses globally
@@ -155,8 +150,6 @@ class ApiClient {
       (response) => response,
       (error) => {
         if (error.response?.status === 401) {
-          Cookies.remove('auth_token');
-
           if (
             typeof window !== 'undefined' &&
             window.location.pathname.startsWith('/admin')
@@ -312,8 +305,6 @@ class ApiClient {
         '/api/auth/logout'
       );
 
-    Cookies.remove('auth_token');
-
     return response.data;
   }
 
@@ -429,6 +420,18 @@ class ApiClient {
         '/api/admin/stats'
       );
 
+    return response.data;
+  }
+
+  async getQrAnalytics() {
+    const response = await this.client.get('/api/admin/qr');
+    return response.data;
+  }
+
+  async updateQrTarget(newTargetUrl: string) {
+    const response = await this.client.put('/api/admin/qr', {
+      new_target_url: newTargetUrl,
+    });
     return response.data;
   }
 

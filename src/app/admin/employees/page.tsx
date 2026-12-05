@@ -26,17 +26,23 @@ interface CreateForm {
   email: string;
   password: string;
   full_name: string;
+  full_name_ne?: string;
   role: UserRole;
+  title?: string;
+  title_ne?: string;
 }
 
 interface EditForm {
   [key: string]: unknown;
   full_name: string;
+  full_name_ne: string;
   email: string;
   is_active: boolean;
+  title: string;
+  title_ne: string;
 }
 
-const emptyCreateForm: CreateForm = { email: '', password: '', full_name: '', role: 'editor' };
+const emptyCreateForm: CreateForm = { email: '', password: '', full_name: '', full_name_ne: '', role: 'editor', title: '', title_ne: '' };
 
 const roleBadge: Record<UserRole, 'purple' | 'green' | 'blue' | 'gray'> = {
   superadmin: 'purple',
@@ -75,7 +81,7 @@ export default function AdminEmployeesPage() {
 
   // Form states
   const [createForm, setCreateForm] = useState<CreateForm>(emptyCreateForm);
-  const [editForm, setEditForm] = useState<EditForm>({ full_name: '', email: '', is_active: true });
+  const [editForm, setEditForm] = useState<EditForm>({ full_name: '', full_name_ne: '', email: '', is_active: true, title: '', title_ne: '' });
   const [roleForm, setRoleForm] = useState<{ role: UserRole; permissions: Record<string, boolean> }>({
     role: 'editor',
     permissions: {},
@@ -132,7 +138,7 @@ export default function AdminEmployeesPage() {
   // Edit details
   const openEdit = (emp: User) => {
     setEditingId(emp.id);
-    setEditForm({ full_name: emp.full_name, email: emp.email, is_active: emp.is_active });
+    setEditForm({ full_name: emp.full_name, full_name_ne: emp.full_name_ne || '', email: emp.email, is_active: emp.is_active, title: emp.title || '', title_ne: emp.title_ne || '' });
     setEditOpen(true);
   };
 
@@ -431,6 +437,12 @@ export default function AdminEmployeesPage() {
               onChange={(e) => setCreateForm((f) => ({ ...f, full_name: e.target.value }))}
               placeholder="e.g. Sita Sharma"
             />
+            <input className="form-input mt-2" value={createForm.full_name_ne || ''} onChange={(e) => setCreateForm((f) => ({ ...f, full_name_ne: e.target.value }))} placeholder="नेपाली नाम" />
+          </div>
+          <div>
+            <label className="form-label">Job Title</label>
+            <input className="form-input" value={createForm.title || ''} onChange={(e) => setCreateForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Production Manager" />
+            <input className="form-input mt-2" value={createForm.title_ne || ''} onChange={(e) => setCreateForm((f) => ({ ...f, title_ne: e.target.value }))} placeholder="नेपाली पद" />
           </div>
           <div>
             <label className="form-label">Email *</label>
@@ -492,6 +504,7 @@ export default function AdminEmployeesPage() {
               onChange={(e) => setEditForm((f) => ({ ...f, full_name: e.target.value }))}
               placeholder="Full name"
             />
+            <input className="form-input mt-2" value={editForm.full_name_ne} onChange={(e) => setEditForm((f) => ({ ...f, full_name_ne: e.target.value }))} placeholder="नेपाली नाम" />
           </div>
           <div>
             <label className="form-label">Email *</label>
@@ -502,6 +515,11 @@ export default function AdminEmployeesPage() {
               onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="Email address"
             />
+          </div>
+          <div>
+            <label className="form-label">Job Title</label>
+            <input className="form-input" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} />
+            <input className="form-input mt-2" value={editForm.title_ne} onChange={(e) => setEditForm((f) => ({ ...f, title_ne: e.target.value }))} placeholder="नेपाली पद" />
           </div>
           <div>
             <label className="form-label">Account Status</label>

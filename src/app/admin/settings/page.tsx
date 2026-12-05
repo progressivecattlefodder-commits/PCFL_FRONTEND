@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Save, Layout, User as UserIcon, Upload, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { getImageUploadError } from '@/lib/upload-validation';
 import { useAuth } from '@/lib/auth-context';
 import { HeroSection } from '@/types';
 
@@ -14,6 +15,13 @@ export default function AdminSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<'hero' | 'account'>('hero');
+  const setNepaliHeroText = (field: string, value: string) => setHero((current) => ({
+    ...current,
+    translations: {
+      ...current.translations,
+      ne: { ...(current.translations?.ne ?? {}), [field]: value },
+    },
+  }));
 
   useEffect(() => {
     api.getHero()
@@ -31,6 +39,12 @@ export default function AdminSettingsPage() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = getImageUploadError(file);
+    if (validationError) {
+      toast.error(validationError);
+      e.target.value = '';
+      return;
+    }
 
     setUploading(true);
     try {
@@ -57,6 +71,7 @@ const handleSaveHero = async () => {
       primary_cta_link: hero.primary_cta_link ?? '',
       secondary_cta_text: hero.secondary_cta_text ?? '',
       secondary_cta_link: hero.secondary_cta_link ?? '',
+      translations: hero.translations ?? { ne: {} },
       background_image_url: hero.background_image_url ?? '',
       is_active: hero.is_active ?? true,
     });
@@ -128,6 +143,7 @@ const handleSaveHero = async () => {
                   value={hero.heading || ''}
                   onChange={(e) => setHero((h) => ({ ...h, heading: e.target.value }))}
                 />
+                <input className="form-input mt-2" aria-label="नेपाली शीर्षक" placeholder="नेपाली शीर्षक" value={String(hero.translations?.ne?.heading ?? '')} onChange={(e) => setNepaliHeroText('heading', e.target.value)} />
               </div>
               <div>
                 <label className="form-label">Subheading</label>
@@ -136,6 +152,7 @@ const handleSaveHero = async () => {
                   value={hero.subheading || ''}
                   onChange={(e) => setHero((h) => ({ ...h, subheading: e.target.value }))}
                 />
+                <input className="form-input mt-2" aria-label="नेपाली उपशीर्षक" placeholder="नेपाली उपशीर्षक" value={String(hero.translations?.ne?.subheading ?? '')} onChange={(e) => setNepaliHeroText('subheading', e.target.value)} />
               </div>
               <div>
                 <label className="form-label">Description</label>
@@ -144,6 +161,7 @@ const handleSaveHero = async () => {
                   value={hero.description || ''}
                   onChange={(e) => setHero((h) => ({ ...h, description: e.target.value }))}
                 />
+                <textarea className="form-input h-24 resize-none mt-2" aria-label="नेपाली विवरण" placeholder="नेपाली विवरण" value={String(hero.translations?.ne?.description ?? '')} onChange={(e) => setNepaliHeroText('description', e.target.value)} />
               </div>
 
               {/* Background Image with File Upload */}
@@ -167,7 +185,7 @@ const handleSaveHero = async () => {
                     </span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
                       className="hidden"
                       onChange={handleImageUpload}
                       disabled={uploading}
@@ -193,6 +211,7 @@ const handleSaveHero = async () => {
                     value={hero.primary_cta_text || ''}
                     onChange={(e) => setHero((h) => ({ ...h, primary_cta_text: e.target.value }))}
                   />
+                  <input className="form-input mt-2" aria-label="नेपाली प्राथमिक बटन" placeholder="नेपाली बटनको पाठ" value={String(hero.translations?.ne?.primary_cta_text ?? '')} onChange={(e) => setNepaliHeroText('primary_cta_text', e.target.value)} />
                 </div>
                 <div>
                   <label className="form-label">Primary Button Link</label>
@@ -209,6 +228,7 @@ const handleSaveHero = async () => {
                     value={hero.secondary_cta_text || ''}
                     onChange={(e) => setHero((h) => ({ ...h, secondary_cta_text: e.target.value }))}
                   />
+                  <input className="form-input mt-2" aria-label="नेपाली दोस्रो बटन" placeholder="नेपाली बटनको पाठ" value={String(hero.translations?.ne?.secondary_cta_text ?? '')} onChange={(e) => setNepaliHeroText('secondary_cta_text', e.target.value)} />
                 </div>
                 <div>
                   <label className="form-label">Secondary Button Link</label>

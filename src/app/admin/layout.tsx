@@ -68,6 +68,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!isAuthenticated) return null;
 
+  const visibleNavItems = navItems.filter(({ href }) => {
+    if (href === '/admin/employees') {
+      return user?.role === 'superadmin' ||
+        (user?.role === 'admin' && Boolean(user.permissions?.can_manage_users));
+    }
+    if (href === '/admin/board-members' || href === '/admin/qr-code') return user?.role === 'superadmin';
+    return true;
+  });
+
   const SidebarContent = () => (
     <aside className="flex flex-col h-full bg-pcfi-green-900 text-white w-64">
       {/* Logo */}
@@ -92,7 +101,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {navItems.map(({ label, href, icon: Icon }) => {
+        {visibleNavItems.map(({ label, href, icon: Icon }) => {
           const active = href === '/admin/dashboard' 
             ? pathname === href 
             : pathname === href || pathname.startsWith(href + '/');

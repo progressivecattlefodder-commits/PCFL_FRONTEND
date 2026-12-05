@@ -8,6 +8,8 @@ import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import { Product } from '@/types';
 import IMAGE from '@/lib/assets';
+import { publicProductsSnapshot } from '@/lib/public-snapshot';
+import { useLanguage } from '@/lib/language-context';
 
 // Differentiates products based on slug or name, not just generic category
 const getProductImage = (product: Product, index: number) => {
@@ -28,15 +30,19 @@ const getProductImage = (product: Product, index: number) => {
 };
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { language, t, text } = useLanguage();
+  const [products, setProducts] = useState<Product[]>(publicProductsSnapshot);
+  const [isLoading, setIsLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
     api
       .getPublicProducts()
       .then((res) => {
-        if (res.success) setProducts(res.data);
+        if (res.success && Array.isArray(res.data)) setProducts(res.data);
+      })
+      .catch(() => {
+        // Keep the bundled public snapshot visible while the backend is unavailable.
       })
       .finally(() => setIsLoading(false));
   }, []);
@@ -52,13 +58,13 @@ export default function ProductsPage() {
       {/* Page Header */}
       <div className="bg-pcfi-green-800 py-16 text-center">
         <p className="text-pcfi-gold-400 font-semibold text-sm uppercase tracking-widest mb-2">
-          What We Offer
+          {t('What We Offer')}
         </p>
         <h1 className="font-display text-3xl md:text-4xl font-bold text-white">
-          Products & Services
+          {t('Products & Services')}
         </h1>
         <p className="text-pcfi-green-200 mt-3 max-w-xl mx-auto text-sm">
-          Scientifically formulated feed solutions designed to maximize your livestock's health and productivity.
+          {t("Scientifically formulated feed solutions designed to maximize your livestock's health and productivity.")}
         </p>
       </div>
 
@@ -76,7 +82,9 @@ export default function ProductsPage() {
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
-                {cat}
+                {cat === 'All'
+                  ? t(cat)
+                  : text(cat, products.find((product) => product.category === cat)?.translations?.ne, 'category')}
               </button>
             ))}
           </div>
@@ -114,7 +122,7 @@ export default function ProductsPage() {
                     <div className="relative h-72 rounded-2xl overflow-hidden shadow-xl">
                       <Image
                         src={getProductImage(product, idx)}
-                        alt={product.name}
+                        alt={text(product.name, product.translations?.ne, 'name')}
                         fill
                         priority={idx === 0}
                         sizes="(max-width: 1024px) 100vw, 50vw"
@@ -122,20 +130,22 @@ export default function ProductsPage() {
                       />
                       <div className="absolute top-4 left-4">
                         <span className="bg-pcfi-green-700 text-white text-xs font-semibold px-3 py-1 rounded-full">
-                          {product.category}
+                          {text(product.category, product.translations?.ne, 'category')}
                         </span>
                       </div>
                     </div>
                   </div>
                   <div className={idx % 2 === 1 ? 'lg:order-1' : ''}>
-                    <p className="section-subheading">{product.category}</p>
-                    <h2 className="section-heading">{product.name}</h2>
+                    <p className="section-subheading">{text(product.category, product.translations?.ne, 'category')}</p>
+                    <h2 className="section-heading">{text(product.name, product.translations?.ne, 'name')}</h2>
                     <p className="text-gray-600 leading-relaxed mb-6">
-                      {product.short_description || product.description.slice(0, 200) + '...'}
+                      {text(product.short_description || product.description.slice(0, 200) + '...', product.translations?.ne, product.short_description ? 'short_description' : 'description')}
                     </p>
                     {product.features && product.features.length > 0 && (
                       <ul className="space-y-2 mb-6">
-                        {product.features.slice(0, 4).map((feat, i) => (
+                        {(language === 'ne' && Array.isArray(product.translations?.ne?.features) && product.translations.ne.features.length > 0
+                          ? product.translations.ne.features as string[]
+                          : product.features).slice(0, 4).map((feat, i) => (
                           <li key={i} className="flex items-center gap-2 text-sm text-gray-700">
                             <CheckCircle className="w-4 h-4 text-pcfi-green-600 shrink-0" />
                             {feat}
@@ -144,7 +154,7 @@ export default function ProductsPage() {
                       </ul>
                     )}
                     <Link href={`/products/${product.slug}`} className="btn-primary">
-                      Learn More
+                      {t('Learn More')}
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>

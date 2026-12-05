@@ -6,23 +6,10 @@ import Link from 'next/link';
 import { Phone, ArrowRight, Leaf, Award, Users, CheckCircle } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
-import { HeroSection, Product, ContentBlock } from '@/types';
+import { HeroSection, Product } from '@/types';
 import IMAGE from '@/lib/assets';
-
-const fallbackHero: HeroSection = {
-  id: '',
-  heading: 'Welcome to Progressive Cattle Fodder Industries',
-  subheading: "Nepal's First Livestock Feed Manufacturer",
-  description:
-    'We provide premium-quality corn silage and feed solutions for your livestock — fresh, nutritious, and sustainable.',
-  primary_cta_text: 'Contact Us Now',
-  primary_cta_link: '/contact',
-  secondary_cta_text: 'Explore More',
-  secondary_cta_link: '/products',
-  background_image_url: '',
-  is_active: true,
-  updated_at: '',
-};
+import { publicHeroSnapshot, publicProductsSnapshot } from '@/lib/public-snapshot';
+import { useLanguage } from '@/lib/language-context';
 
 // Extend Window interface to recognize the YouTube IFrame API
 declare global {
@@ -65,17 +52,15 @@ function HeroBackgroundVideo() {
       window.YT.ready(() => {
         playerRef.current = new window.YT.Player('youtube-bg-player', {
           events: {
-            onReady: (event: { target: { setPlaybackQuality: (arg0: string) => void; playVideo: () => void; mute: () => void; }; }) => {
-              event.target.setPlaybackQuality('hd1080');
+            onReady: (event: { target: { playVideo: () => void; mute: () => void } }) => {
               event.target.mute();
               event.target.playVideo();
             },
-            onStateChange: (event: { data: number; target: { seekTo: (arg0: number, arg1: boolean) => void; playVideo: () => void; setPlaybackQuality: (arg0: string) => void; }; }) => {
+            onStateChange: (event: { data: number; target: { seekTo: (arg0: number, arg1: boolean) => void; playVideo: () => void } }) => {
               if (event.data === window.YT.PlayerState.ENDED) {
                 event.target.seekTo(5, true);
                 event.target.playVideo();
               }
-              event.target.setPlaybackQuality('hd1080');
             },
           },
         });
@@ -109,26 +94,33 @@ function HeroBackgroundVideo() {
 }
 
 export default function HomePage() {
-  const [hero, setHero] = useState<HeroSection>(fallbackHero);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [aboutContent, setAboutContent] = useState<ContentBlock[]>([]);
-  const [chairmanMsg, setChairmanMsg] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const { language, t, text } = useLanguage();
+  const [hero, setHero] = useState<HeroSection>(publicHeroSnapshot);
+  const [products, setProducts] = useState<Product[]>(publicProductsSnapshot);
+  const [chairmanMsg, setChairmanMsg] = useState(
+    '“At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions.”'
+  );
+  const [chairmanMsgNe, setChairmanMsgNe] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
     Promise.all([
       api.getHero().catch(() => ({ success: false })),
       api.getPublicProducts().catch(() => ({ success: false, data: [] })),
-      api.getAbout().catch(() => ({ success: false, data: [] })),
+      api.getContent('chairman_message').catch(() => ({ success: false })),
     ])
-      .then(([heroRes, productsRes, aboutRes]) => {
+      .then(([heroRes, productsRes, chairmanRes]) => {
         if (heroRes.success && heroRes.data) setHero(heroRes.data);
         if (productsRes.success) setProducts(productsRes.data);
-        if (aboutRes.success) {
-          setAboutContent(aboutRes.data);
-          const chairman = aboutRes.data.find((b: ContentBlock) => b.key === 'chairman_message');
-          if (chairman) setChairmanMsg(chairman.content);
+        if (chairmanRes.success && chairmanRes.data) {
+          setChairmanMsg(
+            chairmanRes.data.content
+              .replace(/\s*[—–-]\s*Mr\.\s*Gopal Thapa\.?$/i, '')
+              .trim()
+          );
+          const translatedContent = chairmanRes.data.translations?.ne?.content;
+          if (typeof translatedContent === 'string') setChairmanMsgNe(translatedContent);
         }
       })
       .finally(() => setIsLoading(false));
@@ -152,21 +144,21 @@ export default function HomePage() {
           <div className="max-w-3xl pointer-events-auto mix-blend-difference text-white">
             <div className="inline-flex items-center gap-2 bg-white/20 border border-white/40 rounded-full px-4 py-1.5 mb-6 backdrop-blur-md">
               <Leaf className="w-3.5 h-3.5 text-white" />
-              <span className="text-white text-xs font-medium">Healthy Cow, Happy Farmer!</span>
+              <span className="text-white text-xs font-medium">{t('Healthy Cow, Happy Farmer!')}</span>
             </div>
             <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-6 leading-tight">
-              {hero.heading}
+              {text(hero.heading, hero.translations?.ne, 'heading')}
             </h1>
             <p className="text-white text-lg md:text-xl mb-8 leading-relaxed max-w-2xl font-medium">
-              {hero.description}
+              {text(hero.description, hero.translations?.ne, 'description')}
             </p>
             <div className="flex flex-wrap gap-4">
               <Link href={hero.primary_cta_link} className="btn-primary">
                 <Phone className="w-4 h-4" />
-                {hero.primary_cta_text}
+                {text(hero.primary_cta_text, hero.translations?.ne, 'primary_cta_text')}
               </Link>
               <Link href={hero.secondary_cta_link} className="btn-secondary">
-                {hero.secondary_cta_text}
+                {text(hero.secondary_cta_text, hero.translations?.ne, 'secondary_cta_text')}
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
@@ -182,7 +174,7 @@ export default function HomePage() {
           ].map((stat) => (
             <div key={stat.label} className="bg-pcfi-green-900/60 backdrop-blur-md rounded-xl px-5 py-3 text-center border border-white/20">
               <p className="text-pcfi-gold-300 text-xl font-bold font-display">{stat.val}</p>
-              <p className="text-white text-[10px] mt-0.5">{stat.label}</p>
+              <p className="text-white text-[10px] mt-0.5">{t(stat.label)}</p>
             </div>
           ))}
         </div>
@@ -193,14 +185,14 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
-              <p className="section-subheading">Our Premium Feed Solutions</p>
-              <h2 className="section-heading text-3xl md:text-4xl">Featured Products</h2>
+              <p className="section-subheading">{t('Our Premium Feed Solutions')}</p>
+              <h2 className="section-heading text-3xl md:text-4xl">{t('Featured Products')}</h2>
             </div>
             <Link
               href="/products"
               className="inline-flex items-center gap-2 text-pcfi-green-700 font-semibold hover:text-pcfi-green-900 transition-colors"
             >
-              View Full Catalog <ArrowRight className="w-4 h-4" />
+              {t('View Full Catalog')} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
@@ -217,7 +209,7 @@ export default function HomePage() {
                       : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
                   }`}
                 >
-                  {cat}
+                  {cat === 'All' ? t(cat) : text(cat, products.find((product) => product.category === cat)?.translations?.ne, 'category')}
                 </button>
               ))}
             </div>
@@ -239,7 +231,7 @@ export default function HomePage() {
             </div>
           ) : filteredProducts.length === 0 ? (
             <div className="text-center py-16 text-gray-500 bg-white rounded-2xl border border-gray-100">
-              No products found in this category.
+              {t('No products found in this category.')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -251,14 +243,14 @@ export default function HomePage() {
                   <div className="relative h-56 w-full bg-gray-100">
                     <Image
                       src={getProductImage(product, idx)}
-                      alt={product.name}
+                      alt={text(product.name, product.translations?.ne, 'name')}
                       fill
                       sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                       className="object-cover"
                     />
                     <div className="absolute top-4 left-4">
                       <span className="bg-pcfi-green-700/90 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1 rounded-full shadow">
-                        {product.category}
+                        {text(product.category, product.translations?.ne, 'category')}
                       </span>
                     </div>
                   </div>
@@ -266,15 +258,17 @@ export default function HomePage() {
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <h3 className="font-display text-xl font-bold text-gray-900 mb-2">
-                        {product.name}
+                        {text(product.name, product.translations?.ne, 'name')}
                       </h3>
                       <p className="text-gray-600 text-sm leading-relaxed mb-4 line-clamp-3">
-                        {product.short_description || product.description}
+                        {text(product.short_description || product.description, product.translations?.ne, product.short_description ? 'short_description' : 'description')}
                       </p>
 
                       {product.features && product.features.length > 0 && (
                         <ul className="space-y-1.5 mb-6">
-                          {product.features.slice(0, 2).map((feat, i) => (
+                          {(language === 'ne' && Array.isArray(product.translations?.ne?.features) && product.translations.ne.features.length > 0
+                            ? product.translations.ne.features as string[]
+                            : product.features).slice(0, 2).map((feat, i) => (
                             <li key={i} className="flex items-center gap-2 text-xs text-gray-700">
                               <CheckCircle className="w-3.5 h-3.5 text-pcfi-green-600 shrink-0" />
                               <span className="truncate">{feat}</span>
@@ -288,7 +282,7 @@ export default function HomePage() {
                       href={`/products/${product.slug}`}
                       className="btn-primary w-full text-center justify-center mt-2 text-sm"
                     >
-                      View Details
+                      {t('View Details')}
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>
@@ -304,13 +298,13 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div>
-              <p className="section-subheading">Leadership</p>
-              <h2 className="section-heading">Message from our Chairman</h2>
+              <p className="section-subheading">{t('Leadership')}</p>
+              <h2 className="section-heading">{t('Message from our Chairman')}</h2>
               <blockquote className="text-gray-700 text-lg leading-relaxed italic border-l-4 border-pcfi-gold-500 pl-6 mb-6">
-                {chairmanMsg ||
-                  '"At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions."'}
+                {(language === 'ne' ? chairmanMsgNe || t(chairmanMsg) : chairmanMsg) ||
+                  t('"At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions."')}
               </blockquote>
-              <p className="text-pcfi-green-700 font-semibold">— Mr. Gopal Thapa, Chairman</p>
+              <p className="text-pcfi-green-700 font-semibold">— Mr. Gopal Thapa, {t('Chairman')}</p>
             </div>
             <div className="flex justify-center lg:justify-end">
               <div className="relative">
@@ -320,7 +314,7 @@ export default function HomePage() {
                   <div className="w-44 h-52 rounded-2xl overflow-hidden shadow-xl">
                     <Image
                       src={IMAGE.chairman}
-                      alt="Chairman"
+                      alt={t('Chairman')}
                       width={192}
                       height={240}
                       className="w-full h-full object-cover"
@@ -337,30 +331,26 @@ export default function HomePage() {
       <section className="py-16 bg-grey-800 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <p className="text-pcfi-green-700 font-bold text-md uppercase tracking-widest mb-2">Who We Are</p>
-            <h2 className="font-display text-3xl md:text-4xl font-bold text-white">Our Mission & Vision</h2>
+            <p className="text-pcfi-green-700 font-bold text-md uppercase tracking-widest mb-2">{t('Who We Are')}</p>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-white">{t('Our Mission & Vision')}</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
             <div className="bg-pcfi-green-700 border border-pcfi-green-600 rounded-2xl p-8">
               <div className="w-12 h-12 bg-pcfi-gold-500 rounded-xl flex items-center justify-center mb-4">
                 <Award className="w-6 h-6 text-white" />
               </div>
-              <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">Our Mission</h3>
+              <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">{t('Our Mission')}</h3>
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                To produce and deliver high-quality, scientifically formulated and sustainable silage and livestock 
-                feed that enhance animal health, productivity and farm profitability while establishing Nepal as a 
-                trusted source of premium livestock nutrition products in domestic and international markets.
+                {t('To produce and deliver high-quality, scientifically formulated and sustainable silage and livestock feed that enhance animal health, productivity and farm profitability while establishing Nepal as a trusted source of premium livestock nutrition products in domestic and international markets.')}
               </p>
             </div>
             <div className="bg-pcfi-green-700 border border-pcfi-green-600 rounded-2xl p-8">
               <div className="w-12 h-12 bg-pcfi-gold-500 rounded-xl flex items-center justify-center mb-4">
                 <Users className="w-6 h-6 text-white" />
               </div>
-              <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">Our Vision</h3>
+              <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">{t('Our Vision')}</h3>
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                To become a leading and trusted livestock nutrition company from Nepal by transforming dairy
-                and livestock farming through superior nutrition, innovation, quality, sustainability and access to
-                international markets.</p>
+                {t('To become a leading and trusted livestock nutrition company from Nepal by transforming dairy and livestock farming through superior nutrition, innovation, quality, sustainability and access to international markets.')}</p>
             </div>
           </div>
         </div>
@@ -370,13 +360,13 @@ export default function HomePage() {
       <section className="py-12 bg-pcfi-gold-500">
         <div className="max-w-4xl mx-auto px-4 text-center">
           <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-4">
-            Ready to improve your livestock's nutrition and increase your production?
+            {t("Ready to improve your livestock's nutrition and increase your production?")}
           </h2>
           <p className="text-white/80 mb-6">
-            Contact us today and let our experts help you choose the right feed solution.
+            {t('Contact us today and let our experts help you choose the right feed solution.')}
           </p>
           <Link href="/products" className="inline-flex items-center gap-2 bg-white text-pcfi-gold-600 font-bold px-8 py-3 rounded-lg hover:bg-pcfi-green-50 transition-colors">
-            View Our Products
+            {t('View Our Products')}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

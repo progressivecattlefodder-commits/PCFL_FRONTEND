@@ -7,10 +7,13 @@ import { X, ImageOff } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import type { GalleryItem } from '@/types';
+import { publicGallerySnapshot } from '@/lib/public-snapshot';
+import { useLanguage } from '@/lib/language-context';
 
 export default function GalleryPage() {
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { t, text } = useLanguage();
+  const [items, setItems] = useState<GalleryItem[]>(publicGallerySnapshot);
+  const [isLoading, setIsLoading] = useState(false);
   const [selected, setSelected] = useState<GalleryItem | null>(null);
   const [activeCategory, setActiveCategory] = useState('All');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -23,13 +26,10 @@ export default function GalleryPage() {
           setItems(res.data);
         } else if (Array.isArray(res)) {
           setItems(res as unknown as GalleryItem[]);
-        } else {
-          setItems([]);
         }
       })
-      .catch((err) => {
-        console.error('Failed to load gallery items:', err);
-        setItems([]);
+      .catch(() => {
+        // Keep the bundled snapshot available if the API is asleep or unreachable.
       })
       .finally(() => setIsLoading(false));
   }, []);
@@ -53,13 +53,13 @@ export default function GalleryPage() {
       {/* Header Banner */}
       <div className="bg-pcfi-green-800 py-16 text-center">
         <p className="text-pcfi-gold-400 font-semibold text-sm uppercase tracking-widest mb-2">
-          Visual Stories
+          {t('Visual Stories')}
         </p>
         <h1 className="font-display text-3xl md:text-4xl font-bold text-white">
-          Our Gallery
+          {t('Our Gallery')}
         </h1>
         <p className="text-pcfi-green-200 mt-3 max-w-xl mx-auto text-sm px-4">
-          A glimpse into our production facility, farm visits, and the happy farmers we serve.
+          {t('A glimpse into our production facility, farm visits, and the happy farmers we serve.')}
         </p>
       </div>
 
@@ -78,7 +78,7 @@ export default function GalleryPage() {
                       : 'text-gray-600 hover:bg-gray-100'
                   }`}
                 >
-                  {cat || 'All'}
+                  {cat === 'All' || !cat ? t('All') : text(cat, items.find((item) => item.category === cat)?.translations?.ne, 'category')}
                 </button>
               ))}
             </div>
@@ -100,7 +100,7 @@ export default function GalleryPage() {
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-16 text-gray-400 bg-white rounded-2xl border border-gray-100">
-              No gallery items available in this category.
+              {t('No gallery items available in this category.')}
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -116,7 +116,7 @@ export default function GalleryPage() {
                     {hasValidImage ? (
                       <Image
                         src={item.image_url}
-                        alt={item.title || 'Gallery Item'}
+                        alt={text(item.title || 'Gallery Item', item.translations?.ne, 'title')}
                         fill
                         sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
@@ -125,13 +125,13 @@ export default function GalleryPage() {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 text-xs gap-1 bg-gray-100">
                         <ImageOff className="w-8 h-8 text-gray-300" />
-                        <span>No image available</span>
+                        <span>{t('No image available')}</span>
                       </div>
                     )}
 
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3">
                       <p className="text-white text-sm font-semibold truncate">
-                        {item.title}
+                        {text(item.title, item.translations?.ne, 'title')}
                       </p>
                     </div>
                   </button>
@@ -151,7 +151,7 @@ export default function GalleryPage() {
           <button
             className="absolute top-4 right-4 text-white hover:text-pcfi-gold-300 z-10 transition-colors"
             onClick={() => setSelected(null)}
-            aria-label="Close modal"
+            aria-label={t('Close modal')}
           >
             <X className="w-8 h-8" />
           </button>
@@ -164,32 +164,32 @@ export default function GalleryPage() {
               {selected.image_url && !failedImages[selected.id] ? (
                 <Image
                   src={selected.image_url}
-                  alt={selected.title || 'Gallery Preview'}
+                  alt={text(selected.title || 'Gallery Preview', selected.translations?.ne, 'title')}
                   fill
                   className="object-contain"
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 text-sm gap-2">
                   <ImageOff className="w-12 h-12 text-gray-500" />
-                  <span>Image preview unavailable</span>
+                  <span>{t('Image preview unavailable')}</span>
                 </div>
               )}
             </div>
 
             <div className="mt-4 text-center">
               <h3 className="text-white text-xl font-semibold">
-                {selected.title}
+                {text(selected.title, selected.translations?.ne, 'title')}
               </h3>
 
               {selected.description && (
                 <p className="text-gray-300 mt-1 text-sm max-w-2xl mx-auto">
-                  {selected.description}
+                  {text(selected.description, selected.translations?.ne, 'description')}
                 </p>
               )}
 
               {selected.category && (
                 <span className="inline-block mt-3 bg-pcfi-green-700 text-white text-xs px-3 py-1 rounded-full font-medium">
-                  {selected.category}
+                  {text(selected.category, selected.translations?.ne, 'category')}
                 </span>
               )}
             </div>

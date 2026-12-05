@@ -66,6 +66,7 @@ export default function DashboardPage() {
   useEffect(() => {
     api.getStats()
       .then((res) => { if (res.success) setStats(res.data); })
+      .catch(() => setStats(null))
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -114,6 +115,11 @@ export default function DashboardPage() {
             ))
           : null}
       </div>
+      {!isLoading && !stats && (
+        <p className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+          Dashboard statistics are temporarily unavailable. The backend may be starting; refresh this page in a moment.
+        </p>
+      )}
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

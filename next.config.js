@@ -30,6 +30,12 @@ const nextConfig = {
        ? 'https://pcfl-backend.onrender.com/api/:path*'
         : 'http://localhost:8080/api/:path*',
       },
+      {
+        source: '/r/:slug',
+        destination: process.env.NODE_ENV === 'production'
+          ? 'https://pcfl-backend.onrender.com/r/:slug'
+          : 'http://localhost:8080/r/:slug',
+      },
     ];
   },
 };

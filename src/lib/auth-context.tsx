@@ -7,7 +7,7 @@ import {
   useEffect,
   ReactNode,
 } from 'react';
-import Cookies from 'js-cookie';
+import { usePathname } from 'next/navigation';
 import { api } from '@/lib/api';
 import { User } from '@/types';
 
@@ -25,48 +25,44 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const pathname = usePathname();
 
   useEffect(() => {
     let isMounted = true;
-    const token = Cookies.get('auth_token');
-
-    if (token) {
-      api
-        .getMe()
-        .then((res) => {
-          if (!isMounted) return;
-          if (res.success && res.data) {
-            setUser(res.data);
-          } else {
-            Cookies.remove('auth_token');
-            setUser(null);
-          }
-        })
-        .catch(() => {
-          if (!isMounted) return;
-          Cookies.remove('auth_token');
-          setUser(null);
-        })
-        .finally(() => {
-          if (isMounted) setIsLoading(false);
-        });
-    } else {
+    if (!pathname.startsWith('/admin') || user) {
       setIsLoading(false);
+      return () => {
+        isMounted = false;
+      };
     }
+
+    setIsLoading(true);
+    api
+      .getMe()
+      .then((res) => {
+        if (!isMounted) return;
+        if (res.success && res.data) {
+          setUser(res.data);
+        } else {
+          setUser(null);
+        }
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setUser(null);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [pathname, user]);
 
   const login = async (email: string, password: string) => {
     const res = await api.login(email, password);
     if (res.success && res.data) {
-      Cookies.set('auth_token', res.data.token, {
-        expires: 1,
-        sameSite: 'strict',
-        secure: process.env.NODE_ENV === 'production',
-      });
       setUser(res.data.user);
     } else {
       throw new Error(res.error || res.message || 'Login failed');
@@ -79,7 +75,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Silently handle backend logout call failure
     } finally {
-      Cookies.remove('auth_token');
       setUser(null);
     }
   };
@@ -91,7 +86,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(res.data);
       }
     } catch {
-      Cookies.remove('auth_token');
       setUser(null);
     }
   };

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Plus, Pencil, Trash2, Search, Eye, EyeOff, Upload, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { getImageUploadError } from '@/lib/upload-validation';
 import { Product } from '@/types';
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -20,6 +21,11 @@ interface ProductForm {
   is_published: boolean;
   sort_order: number;
   features: string;
+  name_ne: string;
+  description_ne: string;
+  short_description_ne: string;
+  category_ne: string;
+  features_ne: string;
 }
 
 const emptyForm: ProductForm = {
@@ -32,6 +38,11 @@ const emptyForm: ProductForm = {
   is_published: false,
   sort_order: 0,
   features: '',
+  name_ne: '',
+  description_ne: '',
+  short_description_ne: '',
+  category_ne: '',
+  features_ne: '',
 };
 
 function slugify(str: string) {
@@ -76,6 +87,7 @@ export default function AdminProductsPage() {
   };
 
   const openEdit = (p: Product) => {
+    const ne = p.translations?.ne ?? {};
     setForm({
       name: p.name,
       slug: p.slug,
@@ -86,6 +98,11 @@ export default function AdminProductsPage() {
       is_published: p.is_published,
       sort_order: p.sort_order,
       features: Array.isArray(p.features) ? p.features.join('\n') : '',
+      name_ne: typeof ne.name === 'string' ? ne.name : '',
+      description_ne: typeof ne.description === 'string' ? ne.description : '',
+      short_description_ne: typeof ne.short_description === 'string' ? ne.short_description : '',
+      category_ne: typeof ne.category === 'string' ? ne.category : '',
+      features_ne: Array.isArray(ne.features) ? ne.features.join('\n') : '',
     });
     setEditingId(p.id);
     setModalOpen(true);
@@ -104,6 +121,12 @@ export default function AdminProductsPage() {
   const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const validationError = getImageUploadError(file);
+    if (validationError) {
+      toast.error(validationError);
+      e.target.value = '';
+      return;
+    }
 
     setUploadingImage(true);
     try {
@@ -125,12 +148,22 @@ export default function AdminProductsPage() {
 
     setSaving(true);
     try {
+      const { name_ne, description_ne, short_description_ne, category_ne, features_ne, ...english } = form;
       const payload = {
-        ...form,
+        ...english,
         features: form.features
           .split('\n')
           .map((f) => f.trim())
           .filter(Boolean),
+        translations: {
+          ne: {
+            name: name_ne,
+            description: description_ne,
+            short_description: short_description_ne,
+            category: category_ne,
+            features: features_ne.split('\n').map((f) => f.trim()).filter(Boolean),
+          },
+        },
       };
 
       if (editingId) {
@@ -372,7 +405,7 @@ export default function AdminProductsPage() {
               <label className="btn-secondary flex items-center gap-2 cursor-pointer py-2 px-3 text-sm shrink-0">
                 {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                 Upload
-                <input type="file" accept="image/*" onChange={handleImageUpload} disabled={uploadingImage} className="hidden" />
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleImageUpload} disabled={uploadingImage} className="hidden" />
               </label>
             </div>
           </div>
@@ -406,6 +439,30 @@ export default function AdminProductsPage() {
               placeholder={'Premium fermentation\nExtended shelf life\nHigh nutritional value'}
             />
           </div>
+
+          <fieldset className="space-y-4 rounded-xl border border-pcfi-green-200 bg-pcfi-green-50/50 p-4">
+            <legend className="px-2 font-semibold text-pcfi-green-800">नेपाली अनुवाद</legend>
+            <div>
+              <label className="form-label">उत्पादनको नाम</label>
+              <input className="form-input" value={form.name_ne} onChange={(e) => setForm((f) => ({ ...f, name_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">श्रेणी</label>
+              <input className="form-input" value={form.category_ne} onChange={(e) => setForm((f) => ({ ...f, category_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">छोटो विवरण</label>
+              <input className="form-input" value={form.short_description_ne} onChange={(e) => setForm((f) => ({ ...f, short_description_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">पूरा विवरण</label>
+              <textarea className="form-input h-28 resize-none" value={form.description_ne} onChange={(e) => setForm((f) => ({ ...f, description_ne: e.target.value }))} />
+            </div>
+            <div>
+              <label className="form-label">विशेषताहरू (प्रति लाइन एउटा)</label>
+              <textarea className="form-input h-24 resize-none" value={form.features_ne} onChange={(e) => setForm((f) => ({ ...f, features_ne: e.target.value }))} />
+            </div>
+          </fieldset>
 
           <div className="flex items-center gap-3">
             <input
