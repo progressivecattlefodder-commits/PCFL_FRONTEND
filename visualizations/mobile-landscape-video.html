@@ -1,0 +1,61 @@
+<div id="pcfl-mobile-video-preview" class="viz-carousel viz-dotted-background" aria-label="Mobile homepage landscape video layouts">
+  <section data-variant="Player first" aria-label="Landscape video above the homepage text">
+    <style>
+      #pcfl-mobile-video-preview { --pcfl-green: #174d3d; --pcfl-deep: #10382f; --pcfl-gold: #d8a83e; --pcfl-ink: #18372f; --pcfl-paper: light-dark(#fffdf7, #17231f); --pcfl-muted: light-dark(#edf2ed, #26342f); color: light-dark(#18372f, #f4f3eb); font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      #pcfl-mobile-video-preview [data-variant] { padding: 0.5rem 0 1.5rem; }
+      #pcfl-mobile-video-preview .phone { max-width: 390px; margin: 0 auto; overflow: hidden; border: 7px solid #17332d; border-radius: 30px; background: var(--pcfl-paper); box-shadow: 0 18px 55px #071c1770; }
+      #pcfl-mobile-video-preview .sitebar { height: 58px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff; background: var(--pcfl-green); }
+      #pcfl-mobile-video-preview .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      #pcfl-mobile-video-preview .logo { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--pcfl-gold); color: var(--pcfl-deep); font-size: 10px; font-weight: 800; }
+      #pcfl-mobile-video-preview .brand-name { font-size: 11px; line-height: 1.2; font-weight: 700; }
+      #pcfl-mobile-video-preview .brand-sub { margin-top: 2px; color: #c6ddcf; font-size: 9px; }
+      #pcfl-mobile-video-preview .nav-actions { display: flex; align-items: center; gap: 5px; }
+      #pcfl-mobile-video-preview .nav-icon, #pcfl-mobile-video-preview .lang { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #ffffff60; border-radius: 8px; color: #fff; background: transparent; }
+      #pcfl-mobile-video-preview .lang { width: 36px; font-size: 12px; font-weight: 700; }
+      #pcfl-mobile-video-preview .hero { padding: 16px 15px 22px; background: var(--pcfl-deep); color: #fff; }
+      #pcfl-mobile-video-preview .video { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: linear-gradient(135deg, #406a4b 0%, #82965c 44%, #415b3a 45%, #253e32 100%); }
+      #pcfl-mobile-video-preview .field { position: absolute; inset: 0; opacity: .48; background: linear-gradient(160deg, transparent 0 43%, #1a342d 44% 51%, transparent 52%), linear-gradient(15deg, transparent 0 57%, #d4b56b 58% 62%, transparent 63%); }
+      #pcfl-mobile-video-preview .sun { position: absolute; width: 45px; height: 45px; right: 12%; top: 13%; border-radius: 50%; background: #edcc81; opacity: .82; }
+      #pcfl-mobile-video-preview .video-label { position: absolute; left: 12px; top: 10px; color: #fff; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-shadow: 0 1px 6px #10241c; }
+      #pcfl-mobile-video-preview .play { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; transform: translate(-50%, -50%); display: grid; place-items: center; border: 1px solid #ffffffb0; border-radius: 50%; color: #fff; background: #10382f75; backdrop-filter: blur(5px); }
+      #pcfl-mobile-video-preview .eyebrow { display: inline-flex; margin: 16px 0 10px; padding: 6px 10px; border: 1px solid #ffffff50; border-radius: 999px; color: #ffe6a7; background: #ffffff16; font-size: 10px; font-weight: 700; }
+      #pcfl-mobile-video-preview h2 { margin: 0; color: #fff; font-size: clamp(23px, 7vw, 29px); line-height: 1.12; letter-spacing: -.035em; }
+      #pcfl-mobile-video-preview p { margin: 11px 0 0; color: #e6eee8; font-size: 12px; line-height: 1.55; }
+      #pcfl-mobile-video-preview .buttons { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+      #pcfl-mobile-video-preview .cta { min-height: 40px; padding: 0 13px; display: inline-flex; align-items: center; gap: 7px; border-radius: 8px; color: #17382f; background: #e8b943; font-size: 11px; font-weight: 700; }
+      #pcfl-mobile-video-preview .cta.secondary { border: 1px solid #ffffff85; color: #fff; background: #ffffff12; }
+      #pcfl-mobile-video-preview .hero.compact { padding-top: 20px; }
+      #pcfl-mobile-video-preview .hero.compact .eyebrow { margin-top: 0; }
+      #pcfl-mobile-video-preview .hero.compact .video { margin-top: 16px; }
+      #pcfl-mobile-video-preview .hero.compact .buttons { margin-top: 14px; }
+    </style>
+    <div class="phone">
+      <header class="sitebar">
+        <div class="brand"><div class="logo">PCFL</div><div><div class="brand-name">Progressive Cattle Fodder</div><div class="brand-sub">Industries Ltd.</div></div></div>
+        <div class="nav-actions"><button class="nav-icon" aria-label="Open menu" type="button"><i data-lucide="menu" aria-hidden="true"></i></button><button class="lang" type="button" aria-label="Switch to Nepali">ने</button></div>
+      </header>
+      <main class="hero">
+        <div class="video" role="img" aria-label="Landscape video preview, 16 by 9"><div class="field"></div><div class="sun"></div><span class="video-label">PCFL · FIELD TO FEED</span><div class="play"><i data-lucide="play" aria-hidden="true"></i></div></div>
+        <div class="eyebrow">Healthy Cow, Happy Farmer!</div>
+        <h2>Welcome to Progressive Cattle Fodder Industries</h2>
+        <p>Premium-quality bale silage and feed solutions for your livestock — fresh, nutritious, and sustainable.</p>
+        <div class="buttons"><a class="cta" href="#contact">Contact Us Now <i data-lucide="phone" aria-hidden="true"></i></a><a class="cta secondary" href="#products">Explore More <i data-lucide="arrow-right" aria-hidden="true"></i></a></div>
+      </main>
+    </div>
+  </section>
+  <section data-variant="Headline first" aria-label="Homepage text above the landscape video" hidden>
+    <div class="phone">
+      <header class="sitebar">
+        <div class="brand"><div class="logo">PCFL</div><div><div class="brand-name">Progressive Cattle Fodder</div><div class="brand-sub">Industries Ltd.</div></div></div>
+        <div class="nav-actions"><button class="nav-icon" aria-label="Open menu" type="button"><i data-lucide="menu" aria-hidden="true"></i></button><button class="lang" type="button" aria-label="Switch to Nepali">ने</button></div>
+      </header>
+      <main class="hero compact">
+        <div class="eyebrow">Healthy Cow, Happy Farmer!</div>
+        <h2>Welcome to Progressive Cattle Fodder Industries</h2>
+        <p>Premium-quality bale silage and feed solutions for your livestock — fresh, nutritious, and sustainable.</p>
+        <div class="video" role="img" aria-label="Landscape video preview, 16 by 9"><div class="field"></div><div class="sun"></div><span class="video-label">PCFL · FIELD TO FEED</span><div class="play"><i data-lucide="play" aria-hidden="true"></i></div></div>
+        <div class="buttons"><a class="cta" href="#contact">Contact Us Now <i data-lucide="phone" aria-hidden="true"></i></a><a class="cta secondary" href="#products">Explore More <i data-lucide="arrow-right" aria-hidden="true"></i></a></div>
+      </main>
+    </div>
+  </section>
+</div>

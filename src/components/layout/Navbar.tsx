@@ -113,19 +113,33 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="md:hidden text-white hover:text-pcfi-gold-300 p-2"
-          >
-            {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          {/* Mobile controls: menu toggle, then language switch */}
+          <div className="md:hidden flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setIsOpen(!isOpen)}
+              className="text-white hover:text-pcfi-gold-300 p-2"
+              aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-navigation"
+            >
+              {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'en' ? 'ne' : 'en')}
+              className="min-w-10 rounded-md border border-pcfi-green-300/60 px-2.5 py-2 text-sm font-semibold text-white hover:bg-pcfi-green-700 transition-colors"
+              aria-label={language === 'en' ? 'Switch to Nepali' : 'Switch to English'}
+            >
+              {language === 'en' ? 'ने' : 'En'}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Mobile Nav */}
       {isOpen && (
-        <div className="md:hidden bg-pcfi-green-900 border-t border-pcfi-green-700">
+        <div id="mobile-navigation" className="md:hidden bg-pcfi-green-900 border-t border-pcfi-green-700">
           <div className="px-4 py-2 space-y-1">
             {navLinks.map((link) => (
               <div key={link.label}>
@@ -152,16 +166,6 @@ export default function Navbar() {
                 )}
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() => {
-                setLanguage(language === 'en' ? 'ne' : 'en');
-                setIsOpen(false);
-              }}
-              className="block w-full text-left text-white font-semibold py-2 mt-2 border-t border-pcfi-green-700"
-            >
-              {language === 'en' ? 'नेपाली' : 'English'}
-            </button>
           </div>
         </div>
       )}

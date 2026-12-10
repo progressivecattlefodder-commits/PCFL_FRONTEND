@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies, headers } from 'next/headers';
 import { Inter, Merriweather } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/lib/auth-context';
@@ -29,11 +30,26 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+function languageFromAcceptLanguage(value: string | null): 'en' | 'ne' {
+  const preferredLanguage = value
+    ?.split(',')
+    .map((item) => item.split(';')[0].trim().toLowerCase())
+    .find((item) => item === 'ne' || item.startsWith('ne-') || item === 'en' || item.startsWith('en-'));
+
+  return preferredLanguage?.startsWith('ne') ? 'ne' : 'en';
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const savedLanguage = cookieStore.get('pcfi-language')?.value;
+  const initialLanguage = savedLanguage === 'ne' || savedLanguage === 'en'
+    ? savedLanguage
+    : languageFromAcceptLanguage(requestHeaders.get('accept-language'));
+
   return (
-    <html lang="en" className={`${inter.variable} ${merriweather.variable}`}>
+    <html lang={initialLanguage} className={`${inter.variable} ${merriweather.variable}`}>
       <body className="font-body bg-white text-gray-900 antialiased">
-        <LanguageProvider>
+        <LanguageProvider initialLanguage={initialLanguage}>
           <AuthProvider>
             {children}
             <Toaster

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { FileText, Save, Phone, Mail, MapPin } from 'lucide-react';
+import { FileText, Save, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
 import { ContentBlock } from '@/types';
@@ -20,9 +20,11 @@ export default function AdminContentPage() {
 
   // Contact info specific fields
   const [contactFields, setContactFields] = useState({
-    phone: '',
+    phone_cor: '',
+    phone_pro: '',
     email: '',
-    address: '',
+    address_cor: '',
+    address_pro: '',
     facebook: '',
     instagram: '',
     youtube: '',
@@ -65,16 +67,18 @@ export default function AdminContentPage() {
       const social = (meta.social as Record<string, string>) || {};
       const metaNe = (ne.metadata as Record<string, string>) || {};
       setContactFieldsNe({
-        address: metaNe.address || '',
+        address: metaNe.address || metaNe.address_cor || '',
         address_cor: metaNe.address_cor || '',
         address_pro: metaNe.address_pro || '',
         tagline: metaNe.tagline || '',
       });
 
       setContactFields({
-        phone: (meta.phone as string) || '',
+        phone_cor: (meta.phone_cor as string) || (meta.phone as string) || '',
+        phone_pro: (meta.phone_pro as string) || '',
         email: (meta.email as string) || '',
-        address: (meta.address as string) || '',
+        address_cor: (meta.address_cor as string) || (meta.address as string) || '',
+        address_pro: (meta.address_pro as string) || '',
         facebook: social.facebook || '',
         instagram: social.instagram || '',
         youtube: social.youtube || '',
@@ -107,9 +111,14 @@ export default function AdminContentPage() {
 
       if (activeKey === 'contact_info') {
         payload.metadata = {
-          phone: contactFields.phone,
+          // Keep the legacy general fields in sync for the About page.
+          phone: contactFields.phone_cor,
+          phone_cor: contactFields.phone_cor,
+          phone_pro: contactFields.phone_pro,
           email: contactFields.email,
-          address: contactFields.address,
+          address: contactFields.address_cor,
+          address_cor: contactFields.address_cor,
+          address_pro: contactFields.address_pro,
           tagline: contactFields.tagline,
           social: {
             facebook: contactFields.facebook,
@@ -225,53 +234,39 @@ export default function AdminContentPage() {
 
                 {activeKey === 'contact_info' && (
                   <div className="space-y-4 pt-4 border-t border-gray-100">
-                    <p className="text-sm font-semibold text-gray-700">Contact Details</p>
+                    <p className="text-sm font-semibold text-gray-700">Office Contact Details</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="form-label flex items-center gap-1.5">
-                          <Phone className="w-3.5 h-3.5" /> Phone
-                        </label>
-                        <input
-                          className="form-input"
-                          value={contactFields.phone}
-                          onChange={(e) => setContactFields((f) => ({ ...f, phone: e.target.value }))}
-                        />
+                        <label className="form-label">Corporate Office Phone</label>
+                        <input className="form-input" value={contactFields.phone_cor} onChange={(e) => setContactFields((f) => ({ ...f, phone_cor: e.target.value }))} />
                       </div>
                       <div>
-                        <label className="form-label flex items-center gap-1.5">
-                          <Mail className="w-3.5 h-3.5" /> Email
-                        </label>
-                        <input
-                          className="form-input"
-                          value={contactFields.email}
-                          onChange={(e) => setContactFields((f) => ({ ...f, email: e.target.value }))}
-                        />
+                        <label className="form-label">Registered Office Phone</label>
+                        <input className="form-input" value={contactFields.phone_pro} onChange={(e) => setContactFields((f) => ({ ...f, phone_pro: e.target.value }))} />
                       </div>
                     </div>
-                    <div>
-                      <label className="form-label flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5" /> Address
-                      </label>
-                      <input
-                        className="form-input"
-                        value={contactFields.address}
-                        onChange={(e) => setContactFields((f) => ({ ...f, address: e.target.value }))}
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="form-label">Corporate Office Address</label>
+                        <input className="form-input" value={contactFields.address_cor} onChange={(e) => setContactFields((f) => ({ ...f, address_cor: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="form-label">Registered Office Address</label>
+                        <input className="form-input" value={contactFields.address_pro} onChange={(e) => setContactFields((f) => ({ ...f, address_pro: e.target.value }))} />
+                      </div>
                     </div>
-                    <div>
-                      <label className="form-label">Tagline</label>
-                      <input
-                        className="form-input"
-                        value={contactFields.tagline}
-                        onChange={(e) => setContactFields((f) => ({ ...f, tagline: e.target.value }))}
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="form-label flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" /> General Email</label>
+                        <input className="form-input" value={contactFields.email} onChange={(e) => setContactFields((f) => ({ ...f, email: e.target.value }))} />
+                      </div>
+                      <div>
+                        <label className="form-label">Tagline</label>
+                        <input className="form-input" value={contactFields.tagline} onChange={(e) => setContactFields((f) => ({ ...f, tagline: e.target.value }))} />
+                      </div>
                     </div>
                     <fieldset className="space-y-3 rounded-xl border border-pcfi-green-200 bg-pcfi-green-50/50 p-4">
                       <legend className="px-2 font-semibold text-pcfi-green-800">नेपाली सम्पर्क विवरण</legend>
-                      <div>
-                        <label className="form-label">ठेगाना</label>
-                        <input className="form-input" value={contactFieldsNe.address} onChange={(e) => setContactFieldsNe((f) => ({ ...f, address: e.target.value }))} />
-                      </div>
                       <div>
                         <label className="form-label">कर्पोरेट कार्यालयको ठेगाना</label>
                         <input className="form-input" value={contactFieldsNe.address_cor} onChange={(e) => setContactFieldsNe((f) => ({ ...f, address_cor: e.target.value }))} />

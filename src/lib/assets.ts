@@ -8,7 +8,7 @@ export const IMAGE = {
   dir_4: '/images/Personalities/Per_4.png',
   product: {
     1: '/images/branding/Silage.png',
-    2: '/images/branding/Mashfeed_cow.jpg',
+    2: '/images/branding/MashFeed.jpeg',
   },
 } as const;
 

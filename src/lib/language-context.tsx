@@ -129,20 +129,29 @@ interface LanguageContextValue {
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<SiteLanguage>('en');
+export function LanguageProvider({
+  children,
+  initialLanguage,
+}: {
+  children: ReactNode;
+  initialLanguage: SiteLanguage;
+}) {
+  const [language, setLanguageState] = useState<SiteLanguage>(initialLanguage);
 
   useEffect(() => {
     const saved = window.localStorage.getItem('pcfi-language');
     if (saved === 'ne' || saved === 'en') {
       setLanguageState(saved);
       document.documentElement.lang = saved;
+      return;
     }
-  }, []);
+    document.documentElement.lang = initialLanguage;
+  }, [initialLanguage]);
 
   const setLanguage = (next: SiteLanguage) => {
     setLanguageState(next);
     window.localStorage.setItem('pcfi-language', next);
+    document.cookie = `pcfi-language=${next}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
     document.documentElement.lang = next === 'ne' ? 'ne' : 'en';
   };
 
