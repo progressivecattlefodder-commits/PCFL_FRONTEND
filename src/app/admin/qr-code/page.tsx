@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QrCode, Smartphone, Monitor, RefreshCw, ExternalLink, ShieldCheck, Copy, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
+import { queryKeys, refreshAdminData } from '@/lib/query-client';
 
 interface ScanLog {
   id: string;
@@ -28,29 +30,22 @@ interface QrData {
 }
 
 export default function QrAdminPage() {
-  const [data, setData] = useState<QrData | null>(null);
+  const queryClient = useQueryClient();
+  const { data, isPending: loading } = useQuery({
+    queryKey: queryKeys.admin.qrAnalytics,
+    queryFn: async (): Promise<QrData> => {
+      const res = await api.getQrAnalytics();
+      return res.data ?? res;
+    },
+    staleTime: 30 * 1000,
+  });
   const [targetUrl, setTargetUrl] = useState('');
-  const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const fetchAnalytics = async () => {
-    try {
-      setLoading(true);
-      const res = await api.getQrAnalytics();
-      const analytics: QrData = res.data ?? res;
-      setData(analytics);
-      setTargetUrl(analytics.qr_info.target_url);
-    } catch (err) {
-      toast.error('Failed to load QR code analytics');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchAnalytics();
-  }, []);
+    if (data) setTargetUrl(data.qr_info.target_url);
+  }, [data]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +53,7 @@ export default function QrAdminPage() {
       setUpdating(true);
       await api.updateQrTarget(targetUrl);
       toast.success('Dynamic destination updated successfully!');
-      fetchAnalytics();
+      await refreshAdminData(queryClient, queryKeys.admin.qrAnalytics);
     } catch (err) {
       toast.error('Failed to update target destination');
     } finally {
@@ -94,7 +89,7 @@ export default function QrAdminPage() {
           <p className="text-sm text-gray-500">Configure public redirect target and monitor scan engagements.</p>
         </div>
         <button
-          onClick={fetchAnalytics}
+          onClick={() => queryClient.invalidateQueries({ queryKey: queryKeys.admin.qrAnalytics })}
           className="flex items-center gap-2 text-sm bg-white border border-gray-200 px-3.5 py-2 rounded-xl text-gray-700 hover:bg-gray-50 transition shadow-sm font-medium"
         >
           <RefreshCw className="w-4 h-4 text-gray-500" /> Refresh Data

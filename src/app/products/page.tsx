@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import ImageKitImage from '@/components/ui/ImageKitImage';
 import Link from 'next/link';
 import { CheckCircle, ArrowRight } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
-import { Product } from '@/types';
+import type { Category, Product } from '@/types';
 import IMAGE from '@/lib/assets';
 import { publicProductsSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
+import { queryKeys } from '@/lib/query-client';
 
 // Differentiates products based on slug or name, not just generic category
 const getProductImage = (product: Product, index: number) => {
@@ -31,27 +33,34 @@ const getProductImage = (product: Product, index: number) => {
 
 export default function ProductsPage() {
   const { language, t, text } = useLanguage();
-  const [products, setProducts] = useState<Product[]>(publicProductsSnapshot);
-  const [isLoading, setIsLoading] = useState(false);
+  const { data: fetchedProducts, isPending } = useQuery({
+    queryKey: queryKeys.public.products,
+    queryFn: async (): Promise<Product[]> => {
+      const res = await api.getPublicProducts();
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load products');
+      return res.data;
+    },
+  });
+  const products = fetchedProducts ?? publicProductsSnapshot;
+  const isLoading = isPending && publicProductsSnapshot.length === 0;
+  const { data: fetchedCategories } = useQuery({
+    queryKey: queryKeys.public.productCategories,
+    queryFn: async (): Promise<Category[]> => {
+      const res = await api.getPublicCategories('product');
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load product categories');
+      return res.data;
+    },
+  });
   const [activeCategory, setActiveCategory] = useState('All');
 
-  useEffect(() => {
-    api
-      .getPublicProducts()
-      .then((res) => {
-        if (res.success && Array.isArray(res.data)) setProducts(res.data);
-      })
-      .catch(() => {
-        // Keep the bundled public snapshot visible while the backend is unavailable.
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  const categories = ['All', ...Array.from(new Set(products.map((p) => p.category)))];
+  const categories = fetchedCategories ?? Array.from(new Set(products.map((p) => p.category).filter(Boolean)))
+    .map((name) => ({ id: name, name }));
+  const selectedCategory = categories.find((category) => category.id === activeCategory);
+  const currentCategory = selectedCategory ? activeCategory : 'All';
   const filtered =
-    activeCategory === 'All'
+    currentCategory === 'All'
       ? products
-      : products.filter((p) => p.category === activeCategory);
+      : products.filter((p) => p.category_id === currentCategory || (!p.category_id && p.category === selectedCategory?.name));
 
   return (
     <PublicLayout>
@@ -72,19 +81,25 @@ export default function ProductsPage() {
       <div className="bg-white sticky top-16 z-30 border-b border-gray-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex gap-2 py-3 overflow-x-auto">
+            <button
+              onClick={() => setActiveCategory('All')}
+              aria-pressed={currentCategory === 'All'}
+              className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${currentCategory === 'All' ? 'bg-pcfi-green-700 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
+            >
+              {t('All')}
+            </button>
             {categories.map((cat) => (
               <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                aria-pressed={currentCategory === cat.id}
                 className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-                  activeCategory === cat
+                  currentCategory === cat.id
                     ? 'bg-pcfi-green-700 text-white'
                     : 'text-gray-600 hover:bg-gray-100'
                 }`}
               >
-                {cat === 'All'
-                  ? t(cat)
-                  : text(cat, products.find((product) => product.category === cat)?.translations?.ne, 'category')}
+                {t(cat.name)}
               </button>
             ))}
           </div>
@@ -120,12 +135,14 @@ export default function ProductsPage() {
                 >
                   <div className={idx % 2 === 1 ? 'lg:order-2' : ''}>
                     <div className="relative h-72 rounded-2xl overflow-hidden shadow-xl">
-                      <Image
+                      <ImageKitImage
                         src={getProductImage(product, idx)}
+                        widths={[360, 560, 760, 960, 1200]}
+                        quality={68}
                         alt={text(product.name, product.translations?.ne, 'name')}
                         fill
                         priority={idx === 0}
-                        sizes="(max-width: 1024px) 100vw, 50vw"
+                        sizes="(max-width: 1023px) calc(100vw - 32px), 600px"
                         className="object-cover"
                       />
                       <div className="absolute top-4 left-4">

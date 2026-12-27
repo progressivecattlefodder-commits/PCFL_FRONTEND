@@ -1,52 +1,56 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import ImageKitImage from '@/components/ui/ImageKitImage';
 import { X, ImageOff } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
 
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
-import type { GalleryItem } from '@/types';
+import type { Category, GalleryItem } from '@/types';
 import { publicGallerySnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
+import { queryKeys } from '@/lib/query-client';
 
 export default function GalleryPage() {
   const { t, text } = useLanguage();
-  const [items, setItems] = useState<GalleryItem[]>(publicGallerySnapshot);
-  const [isLoading, setIsLoading] = useState(false);
+  const { data: fetchedItems, isPending } = useQuery({
+    queryKey: queryKeys.public.gallery,
+    queryFn: async (): Promise<GalleryItem[]> => {
+      const res = await api.getPublicGallery();
+      if (res?.success && Array.isArray(res.data)) return res.data;
+      if (Array.isArray(res)) return res as GalleryItem[];
+      throw new Error('Failed to load gallery');
+    },
+  });
+  const items = fetchedItems ?? publicGallerySnapshot;
+  const isLoading = isPending && publicGallerySnapshot.length === 0;
+  const { data: fetchedCategories } = useQuery({
+    queryKey: queryKeys.public.galleryCategories,
+    queryFn: async (): Promise<Category[]> => {
+      const res = await api.getPublicCategories('gallery');
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load gallery categories');
+      return res.data;
+    },
+  });
   const [selected, setSelected] = useState<GalleryItem | null>(null);
   const [activeCategory, setActiveCategory] = useState('All');
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    api
-      .getPublicGallery()
-      .then((res) => {
-        if (res?.success && Array.isArray(res.data)) {
-          setItems(res.data);
-        } else if (Array.isArray(res)) {
-          setItems(res as unknown as GalleryItem[]);
-        }
-      })
-      .catch(() => {
-        // Keep the bundled snapshot available if the API is asleep or unreachable.
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
 
   const handleImageError = (id: string) => {
     setFailedImages((prev) => ({ ...prev, [id]: true }));
   };
 
-  const categories = [
-    'All',
-    ...Array.from(new Set(items.map((i) => i.category).filter(Boolean))),
-  ];
+  const categories = fetchedCategories ?? Array.from(new Set(items.map((i) => i.category).filter((name): name is string => Boolean(name))))
+    .map((name) => ({ id: name, name }));
+  const selectedCategory = categories.find((category) => category.id === activeCategory);
+  const currentCategory = selectedCategory ? activeCategory : 'All';
 
   const filtered =
-    activeCategory === 'All'
+    currentCategory === 'All'
       ? items
-      : items.filter((i) => i.category === activeCategory);
+      : items.filter((i) => i.category_id === currentCategory || (!i.category_id && i.category === selectedCategory?.name));
 
   return (
     <PublicLayout>
@@ -64,21 +68,29 @@ export default function GalleryPage() {
       </div>
 
       {/* Category Filter */}
-      {categories.length > 1 && (
+      {categories.length > 0 && (
         <div className="bg-white sticky top-16 z-30 border-b border-gray-200 shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex gap-2 py-3 overflow-x-auto no-scrollbar">
+              <button
+                onClick={() => setActiveCategory('All')}
+                aria-pressed={currentCategory === 'All'}
+                className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${currentCategory === 'All' ? 'bg-pcfi-green-700 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'}`}
+              >
+                {t('All')}
+              </button>
               {categories.map((cat) => (
                 <button
-                  key={cat || 'All'}
-                  onClick={() => setActiveCategory(cat || 'All')}
+                  key={cat.id}
+                  onClick={() => setActiveCategory(cat.id)}
+                  aria-pressed={currentCategory === cat.id}
                   className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
-                    activeCategory === (cat || 'All')
+                    currentCategory === cat.id
                       ? 'bg-pcfi-green-700 text-white shadow-sm'
                       : 'text-gray-600 hover:bg-gray-100'
                   }`}
                 >
-                  {cat === 'All' || !cat ? t('All') : text(cat, items.find((item) => item.category === cat)?.translations?.ne, 'category')}
+                  {t(cat.name)}
                 </button>
               ))}
             </div>
@@ -114,11 +126,13 @@ export default function GalleryPage() {
                     className="group relative aspect-square rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-gray-100 text-left"
                   >
                     {hasValidImage ? (
-                      <Image
+                      <ImageKitImage
                         src={item.image_url}
+                        widths={[240, 360, 480, 640, 800]}
+                        quality={60}
                         alt={text(item.title || 'Gallery Item', item.translations?.ne, 'title')}
                         fill
-                        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                        sizes="(max-width: 767px) calc((100vw - 48px) / 2), (max-width: 1023px) calc((100vw - 64px) / 3), 300px"
                         className="object-cover group-hover:scale-105 transition-transform duration-500"
                         onError={() => handleImageError(item.id)}
                       />
@@ -143,29 +157,24 @@ export default function GalleryPage() {
       </div>
 
       {/* Lightbox Overlay */}
-      {selected && (
-        <div
-          className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
-        >
-          <button
-            className="absolute top-4 right-4 text-white hover:text-pcfi-gold-300 z-10 transition-colors"
-            onClick={() => setSelected(null)}
-            aria-label={t('Close modal')}
-          >
-            <X className="w-8 h-8" />
-          </button>
+      <Dialog.Root open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm" />
+          <Dialog.Content aria-describedby={undefined} onClick={(event) => { if (event.target === event.currentTarget) setSelected(null); }} className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto p-4 pt-16 focus:outline-none sm:p-8 sm:pt-16">
+            <Dialog.Close className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label={t('Close modal')}>
+              <X className="h-6 w-6" />
+            </Dialog.Close>
 
-          <div
-            className="max-w-4xl w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="relative h-96 md:h-[70vh] rounded-xl overflow-hidden bg-black/40">
+          {selected && <div className="my-auto w-full max-w-4xl">
+            <div className="relative h-[min(55dvh,600px)] min-h-48 overflow-hidden rounded-2xl border border-white/15 bg-black/40 shadow-2xl sm:h-[min(65dvh,700px)]">
               {selected.image_url && !failedImages[selected.id] ? (
-                <Image
+                <ImageKitImage
                   src={selected.image_url}
+                  widths={[480, 720, 960, 1280, 1600, 1800]}
+                  quality={72}
                   alt={text(selected.title || 'Gallery Preview', selected.translations?.ne, 'title')}
                   fill
+                  sizes="(max-width: 640px) calc(100vw - 32px), 896px"
                   className="object-contain"
                 />
               ) : (
@@ -177,9 +186,9 @@ export default function GalleryPage() {
             </div>
 
             <div className="mt-4 text-center">
-              <h3 className="text-white text-xl font-semibold">
+              <Dialog.Title className="font-display text-lg font-semibold text-white sm:text-xl">
                 {text(selected.title, selected.translations?.ne, 'title')}
-              </h3>
+              </Dialog.Title>
 
               {selected.description && (
                 <p className="text-gray-300 mt-1 text-sm max-w-2xl mx-auto">
@@ -193,9 +202,10 @@ export default function GalleryPage() {
                 </span>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </div>}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </PublicLayout>
   );
 }

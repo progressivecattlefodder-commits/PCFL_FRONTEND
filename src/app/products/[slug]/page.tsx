@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
-import Image from 'next/image';
+import ImageKitImage from '@/components/ui/ImageKitImage';
 import Link from 'next/link';
 import { CheckCircle, ArrowLeft, Phone, ArrowRight } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
@@ -11,6 +11,8 @@ import { Product } from '@/types';
 import IMAGE from '@/lib/assets';
 import { publicProductsSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
+import { queryKeys } from '@/lib/query-client';
+import { useCompanyDetails } from '@/lib/use-company-details';
 
 const getProductImage = (product: Product, index: number = 0) => {
   if (product.image_url) return product.image_url;
@@ -30,44 +32,32 @@ const getProductImage = (product: Product, index: number = 0) => {
 
 export default function ProductDetailPage() {
   const { language, t, text } = useLanguage();
+  const companyDetails = useCompanyDetails();
   const params = useParams();
   const slug = params?.slug as string;
   const initialProduct = publicProductsSnapshot.find((item) => item.slug === slug) ?? null;
-  const [product, setProduct] = useState<Product | null>(initialProduct);
-  const [related, setRelated] = useState<Product[]>(
-    publicProductsSnapshot.filter((item) => item.slug !== slug).slice(0, 3)
-  );
-  const [isLoading, setIsLoading] = useState(!initialProduct);
-  const [notFound, setNotFound] = useState(false);
-
-  useEffect(() => {
-    if (!slug) return;
-    const snapshotProduct = publicProductsSnapshot.find((item) => item.slug === slug) ?? null;
-    setProduct(snapshotProduct);
-    setRelated(publicProductsSnapshot.filter((item) => item.slug !== slug).slice(0, 3));
-    setIsLoading(!snapshotProduct);
-    setNotFound(false);
-    Promise.all([
-      api.getPublicProduct(slug),
-      api.getPublicProducts().catch(() => ({ success: false, data: [] })),
-    ])
-      .then(([prodRes, allRes]) => {
-        if (prodRes.success) {
-          setProduct(prodRes.data);
-          if (allRes.success) {
-            setRelated(
-              allRes.data.filter((p: Product) => p.slug !== slug).slice(0, 3)
-            );
-          }
-        } else {
-          setNotFound(true);
-        }
-      })
-      .catch(() => {
-        if (!snapshotProduct) setNotFound(true);
-      })
-      .finally(() => setIsLoading(false));
-  }, [slug]);
+  const { data: fetchedProduct, isPending } = useQuery({
+    queryKey: queryKeys.public.product(slug),
+    enabled: Boolean(slug),
+    queryFn: async (): Promise<Product | null> => {
+      const res = await api.getPublicProduct(slug);
+      return res.success ? res.data : null;
+    },
+  });
+  const { data: fetchedProducts } = useQuery({
+    queryKey: queryKeys.public.products,
+    queryFn: async (): Promise<Product[]> => {
+      const res = await api.getPublicProducts();
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load products');
+      return res.data;
+    },
+  });
+  const product = fetchedProduct === null ? null : fetchedProduct ?? initialProduct;
+  const related = (fetchedProducts ?? publicProductsSnapshot)
+    .filter((item) => item.slug !== slug).slice(0, 3);
+  const isLoading = isPending && !initialProduct;
+  const notFound = !isPending && !product;
+  const contactPhone = companyDetails ? companyDetails.contact_numbers.find(Boolean) : '01 5930425';
 
   if (isLoading) {
     return (
@@ -124,12 +114,14 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           <div className="relative h-80 lg:h-[28rem] rounded-2xl overflow-hidden shadow-xl">
-            <Image
+            <ImageKitImage
               src={getProductImage(product)}
+              widths={[360, 560, 760, 960, 1200, 1440]}
+              quality={72}
               alt={text(product.name, product.translations?.ne, 'name')}
               fill
               priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
+              sizes="(max-width: 1023px) calc(100vw - 32px), 600px"
               className="object-cover"
             />
           </div>
@@ -161,9 +153,13 @@ export default function ProductDetailPage() {
             )}
 
             <div className="flex flex-wrap gap-4">
-              <a href="tel: 01 5930425" className="btn-primary">
-                <Phone className="w-4 h-4" /> {t('Contact Us Now')}
-              </a>
+              {contactPhone ? (
+                <a href={`tel:${contactPhone.replace(/[^\d+]/g, '')}`} className="btn-primary">
+                  <Phone className="w-4 h-4" /> {t('Contact Us Now')}
+                </a>
+              ) : (
+                <Link href="/about" className="btn-primary">{t('Contact Us Now')}</Link>
+              )}
               <Link
                 href="/gallery"
                 className="inline-flex items-center gap-2 text-pcfi-green-700 font-semibold hover:text-pcfi-green-800 transition-colors"
@@ -182,11 +178,13 @@ export default function ProductDetailPage() {
               {related.map((p, idx) => (
                 <Link key={p.id} href={`/products/${p.slug}`} className="card group">
                   <div className="relative h-44 overflow-hidden">
-                    <Image
+                    <ImageKitImage
                       src={getProductImage(p, idx)}
+                      widths={[320, 480, 640, 800, 960]}
+                      quality={65}
                       alt={text(p.name, p.translations?.ne, 'name')}
                       fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) calc((100vw - 56px) / 2), 400px"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   </div>

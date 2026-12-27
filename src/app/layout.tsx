@@ -4,6 +4,7 @@ import { Inter, Merriweather } from 'next/font/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/lib/auth-context';
 import { LanguageProvider } from '@/lib/language-context';
+import { AppQueryProvider } from '@/lib/query-client';
 import './globals.css';
 
 const inter = Inter({
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={initialLanguage} className={`${inter.variable} ${merriweather.variable}`}>
       <body className="font-body bg-white text-gray-900 antialiased">
+        <AppQueryProvider>
         <LanguageProvider initialLanguage={initialLanguage}>
           <AuthProvider>
             {children}
@@ -63,6 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             />
           </AuthProvider>
         </LanguageProvider>
+        </AppQueryProvider>
       </body>
     </html>
   );

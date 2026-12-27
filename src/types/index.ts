@@ -1,8 +1,4 @@
-export type UserRole =
-  | 'superadmin'
-  | 'admin'
-  | 'editor'
-  | 'viewer';
+export type UserRole = 'superadmin' | 'admin';
 
 export interface User {
   id: string;
@@ -14,7 +10,6 @@ export interface User {
   role: UserRole;
   is_active: boolean;
   avatar_url?: string;
-  permissions: Record<string, boolean>;
   created_at: string;
   last_login?: string;
 }
@@ -33,6 +28,16 @@ export interface BoardMember {
   created_by: string;
 }
 
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -40,6 +45,7 @@ export interface Product {
   description: string;
   short_description?: string;
   category: string;
+  category_id?: string;
   image_url?: string;
   is_published: boolean;
   sort_order: number;
@@ -56,6 +62,7 @@ export interface GalleryItem {
   description?: string;
   image_url: string;
   category?: string;
+  category_id?: string | null;
   translations?: { ne?: Record<string, unknown> };
   sort_order: number;
   is_published: boolean;
@@ -89,6 +96,16 @@ export interface HeroSection {
   translations?: { ne?: Record<string, unknown> };
   background_image_url?: string;
   is_active: boolean;
+  updated_at: string;
+}
+
+export interface CompanyDetails {
+  id: number;
+  office_location: string;
+  primary_email: string;
+  secondary_emails: string[];
+  contact_numbers: string[];
+  social_links: Record<string, string>;
   updated_at: string;
 }
 

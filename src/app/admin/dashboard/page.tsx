@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import {
   Package, Image, Users, FileText,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { queryKeys } from '@/lib/query-client';
 import { DashboardStats } from '@/types';
 
 const statCards = (stats: DashboardStats) => [
@@ -30,18 +31,18 @@ const statCards = (stats: DashboardStats) => [
     href: '/admin/gallery',
   },
   {
-    label: 'Team Members',
+    label: 'Users',
     value: stats.total_employees,
     sub: `${stats.active_employees} active`,
     icon: Users,
     color: 'bg-purple-50 text-purple-600',
     iconBg: 'bg-purple-100',
-    href: '/admin/employees',
+    href: '/admin/users',
   },
   {
     label: 'Content Blocks',
-    value: 5,
-    sub: 'All managed',
+    value: 'Edit',
+    sub: 'Website content',
     icon: FileText,
     color: 'bg-amber-50 text-amber-600',
     iconBg: 'bg-amber-100',
@@ -53,22 +54,21 @@ const quickActions = [
   { label: 'Add Product',      href: '/admin/products?new=1',   icon: PlusCircle, color: 'text-pcfi-green-600' },
   { label: 'Upload to Gallery',href: '/admin/gallery?new=1',    icon: Image,      color: 'text-blue-600' },
   { label: 'Edit Hero Section',href: '/admin/settings',         icon: Edit3,      color: 'text-amber-600' },
-  { label: 'Add Employee',     href: '/admin/employees?new=1',  icon: Users,      color: 'text-purple-600' },
+  { label: 'Add User',         href: '/admin/users?new=1',      icon: Users,      color: 'text-purple-600' },
   { label: 'Edit Content',     href: '/admin/content',          icon: FileText,   color: 'text-rose-600' },
   { label: 'View Website',     href: '/',                       icon: Eye,        color: 'text-gray-600' },
 ];
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    api.getStats()
-      .then((res) => { if (res.success) setStats(res.data); })
-      .catch(() => setStats(null))
-      .finally(() => setIsLoading(false));
-  }, []);
+  const { data: stats = null, isPending: isLoading } = useQuery({
+    queryKey: queryKeys.admin.dashboard,
+    queryFn: async (): Promise<DashboardStats> => {
+      const res = await api.getStats();
+      if (!res.success || !res.data) throw new Error('Failed to load dashboard');
+      return res.data;
+    },
+  });
 
   const greeting = () => {
     const h = new Date().getHours();
@@ -127,7 +127,7 @@ export default function DashboardPage() {
           <div className="admin-card">
             <h2 className="font-display text-base font-bold text-gray-900 mb-5">Quick Actions</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {quickActions.map(({ label, href, icon: Icon, color }) => (
+          {quickActions.map(({ label, href, icon: Icon, color }) => (
                 <Link
                   key={label}
                   href={href}
@@ -149,23 +149,18 @@ export default function DashboardPage() {
             <div className="w-10 h-10 bg-pcfi-gold-500 rounded-xl flex items-center justify-center mb-3">
               <TrendingUp className="w-5 h-5 text-white" />
             </div>
-            <h3 className="font-display font-bold text-lg">System Status</h3>
-            <p className="text-pcfi-green-200 text-sm mt-1">Everything is running smoothly</p>
+            <h3 className="font-display font-bold text-lg">Admin Data</h3>
+            <p className="text-pcfi-green-200 text-sm mt-1">
+              {isLoading ? 'Checking the dashboard…' : stats ? 'Dashboard data is available' : 'Dashboard data is unavailable'}
+            </p>
           </div>
           <div className="space-y-3">
-            {[
-              { label: 'Frontend',  status: 'Online' },
-              { label: 'Backend',   status: 'Online' },
-              { label: 'Database',  status: 'Online' },
-            ].map(({ label, status }) => (
-              <div key={label} className="flex items-center justify-between">
-                <span className="text-pcfi-green-200 text-sm">{label}</span>
-                <span className="flex items-center gap-1.5 text-xs font-medium text-pcfi-gold-300">
-                  <span className="w-2 h-2 bg-pcfi-gold-400 rounded-full inline-block animate-pulse" />
-                  {status}
-                </span>
-              </div>
-            ))}
+            <div className="flex items-center justify-between">
+              <span className="text-pcfi-green-200 text-sm">Statistics API</span>
+              <span className="text-xs font-medium text-pcfi-gold-300">
+                {isLoading ? 'Checking' : stats ? 'Available' : 'Unavailable'}
+              </span>
+            </div>
           </div>
           <div className="mt-5 pt-4 border-t border-pcfi-green-600">
             <p className="text-pcfi-green-300 text-xs">

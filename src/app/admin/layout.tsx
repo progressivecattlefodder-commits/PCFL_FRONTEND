@@ -16,11 +16,14 @@ import { QrCode as QrIcon } from 'lucide-react';
 const navItems = [
   { label: 'Dashboard',     href: '/admin/dashboard',     icon: LayoutDashboard },
   { label: 'Products',      href: '/admin/products',      icon: Package },
+  { label: 'Product Categories', href: '/admin/product-categories', icon: Package },
   { label: 'Dynamic QR',    href: '/admin/qr-code',       icon: QrIcon },
   { label: 'Gallery',       href: '/admin/gallery',       icon: Image },
+  { label: 'Gallery Categories', href: '/admin/gallery-categories', icon: Image },
   { label: 'Content',       href: '/admin/content',       icon: FileText },
   { label: 'Board Members', href: '/admin/board-members', icon: Users },
-  { label: 'Employees',     href: '/admin/employees',     icon: Users },
+  { label: 'Team Members',  href: '/admin/team-members',  icon: Users },
+  { label: 'Users',         href: '/admin/users',         icon: Users },
   { label: 'Settings',      href: '/admin/settings',      icon: Settings },
   
 ];
@@ -28,8 +31,6 @@ const navItems = [
 const roleColors: Record<string, string> = {
   superadmin: 'bg-purple-100 text-purple-700',
   admin:      'bg-pcfi-green-100 text-pcfi-green-700',
-  editor:     'bg-blue-100 text-blue-700',
-  viewer:     'bg-gray-100 text-gray-600',
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -68,15 +69,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!isAuthenticated) return null;
 
-  const visibleNavItems = navItems.filter(({ href }) => {
-    if (href === '/admin/employees') {
-      return user?.role === 'superadmin' ||
-        (user?.role === 'admin' && Boolean(user.permissions?.can_manage_users));
-    }
-    if (href === '/admin/board-members' || href === '/admin/qr-code') return user?.role === 'superadmin';
-    return true;
-  });
-
   const SidebarContent = () => (
     <aside className="flex flex-col h-full bg-pcfi-green-900 text-white w-64">
       {/* Logo */}
@@ -101,7 +93,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-        {visibleNavItems.map(({ label, href, icon: Icon }) => {
+        {navItems.map(({ label, href, icon: Icon }) => {
           const active = href === '/admin/dashboard' 
             ? pathname === href 
             : pathname === href || pathname.startsWith(href + '/');
@@ -133,8 +125,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-white truncate">{user?.full_name || 'Admin User'}</p>
-            <span className={clsx('text-xs px-1.5 py-0.5 rounded-full font-medium', roleColors[user?.role || 'viewer'])}>
-              {user?.role || 'viewer'}
+            <span className={clsx('text-xs px-1.5 py-0.5 rounded-full font-medium', roleColors[user?.role || 'admin'])}>
+              {user?.role || 'admin'}
             </span>
           </div>
         </div>

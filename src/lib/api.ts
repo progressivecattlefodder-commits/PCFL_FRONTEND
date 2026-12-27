@@ -1,8 +1,10 @@
 import axios, { AxiosInstance } from 'axios';
 
-import type { ApiResponse, GalleryItem } from '@/types';
+import type { ApiResponse, Category, CompanyDetails, GalleryItem } from '@/types';
+import type { PaginationMeta } from '@/components/admin/Pagination';
+import { uploadImageKit as uploadImageKitFlow, type ImageArea } from './imagekit-upload';
 
-// Keep browser requests on this origin. Next's rewrite forwards /api/* to Rust,
+// Keep browser requests on this origin. Next's rewrite forwards /api/* to NestJS,
 // so callers avoid direct cross-origin traffic and CORS differences between www.
 const BASE_URL = '';
 
@@ -10,6 +12,9 @@ const BASE_URL = '';
  * Generic record used for flexible API payloads.
  */
 type ApiData = Record<string, unknown>;
+export type PageRequest = { page: number; limit: number };
+export type PaginatedResponse<T> = ApiResponse<T[]> & { pagination: PaginationMeta };
+export type { ImageArea } from './imagekit-upload';
 
 /**
  * User Role & Entity Types
@@ -17,11 +22,7 @@ type ApiData = Record<string, unknown>;
  * These are kept exported from this file for compatibility
  * with any existing code importing them from '@/lib/api'.
  */
-export type UserRole =
-  | 'superadmin'
-  | 'admin'
-  | 'editor'
-  | 'viewer';
+export type UserRole = 'superadmin' | 'admin';
 
 export interface User {
   id: string;
@@ -33,7 +34,6 @@ export interface User {
   role: UserRole;
   is_active: boolean;
   avatar_url?: string;
-  permissions: Record<string, boolean>;
   created_at: string;
   last_login?: string;
 }
@@ -41,6 +41,7 @@ export interface User {
 export interface BoardMember {
   id: string;
   full_name: string;
+  honorifics?: string | null;
   title: string;
   bio?: string;
   translations?: { ne?: Record<string, unknown> };
@@ -52,6 +53,18 @@ export interface BoardMember {
   created_by: string;
 }
 
+export interface TeamMember {
+  id: string;
+  full_name: string;
+  title: string;
+  display_order: number;
+  is_published: boolean;
+  honorifics?: string | null;
+  bio?: string;
+  image_url?: string;
+  translations?: { ne?: Record<string, unknown> };
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -59,6 +72,7 @@ export interface Product {
   description: string;
   short_description?: string;
   category: string;
+  category_id?: string;
   image_url?: string;
   is_published: boolean;
   sort_order: number;
@@ -132,6 +146,19 @@ export interface LoginResponse {
 /**
  * API Client Implementation
  */
+// Nest returns category relations as objects; the site still displays their names.
+function normalizeCategoryItem<T extends { category?: string | { id: string; name: string } | null; category_id?: string | null }>(item: T): T {
+  if (!item || typeof item.category !== 'object' || item.category === null) return item;
+  return { ...item, category_id: item.category_id ?? item.category.id, category: item.category.name };
+}
+
+function normalizeCategoryResponse<T>(response: T): T {
+  const result = response as T & { data?: unknown };
+  if (Array.isArray(result.data)) result.data = result.data.map(normalizeCategoryItem);
+  else if (result.data && typeof result.data === 'object') result.data = normalizeCategoryItem(result.data);
+  return response;
+}
+
 class ApiClient {
   private client: AxiosInstance;
 
@@ -164,103 +191,11 @@ class ApiClient {
   }
 
   // ============================================================
-  // MEDIA / FILE UPLOADS
+  // IMAGEKIT UPLOADS
   // ============================================================
 
-  async uploadMedia(
-    file: File
-  ): Promise<{ id: string; url: string }> {
-    const formData = new FormData();
-
-    formData.append('file', file);
-
-    const res = await this.client.post(
-      '/api/admin/upload',
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
-    );
-
-    const response = res.data;
-
-    if (
-      response?.success === true &&
-      response?.data?.url
-    ) {
-      return {
-        id: response.data.id ?? '',
-        url: response.data.url,
-      };
-    }
-
-    if (response?.url) {
-      return {
-        id: response.id ?? '',
-        url: response.url,
-      };
-    }
-
-    if (
-      response?.success === true &&
-      response?.url
-    ) {
-      return {
-        id: response.id ?? '',
-        url: response.url,
-      };
-    }
-
-    console.error(
-      'Unexpected upload response:',
-      response
-    );
-
-    throw new Error(
-      'Invalid response from upload server'
-    );
-  }
-
-  async uploadImage(
-    fileOrFormData: File | FormData
-  ): Promise<{
-    success: boolean;
-    url: string;
-    data: {
-      url: string;
-    };
-  }> {
-    let file: File | null = null;
-
-    if (fileOrFormData instanceof FormData) {
-      const formFile =
-        fileOrFormData.get('file');
-
-      if (formFile instanceof File) {
-        file = formFile;
-      }
-    } else {
-      file = fileOrFormData;
-    }
-
-    if (!file) {
-      throw new Error(
-        'No file provided for upload'
-      );
-    }
-
-    const response =
-      await this.uploadMedia(file);
-
-    return {
-      success: true,
-      url: response.url,
-      data: {
-        url: response.url,
-      },
-    };
+  async uploadImageKit(area: ImageArea, file: File): Promise<{ fileId: string; url: string }> {
+    return uploadImageKitFlow(this.client, area, file);
   }
 
   // ============================================================
@@ -339,6 +274,11 @@ class ApiClient {
     return response.data;
   }
 
+  async getPublicTeamMembers() {
+    const response = await this.client.get('/api/public/team_members');
+    return response.data;
+  }
+
   async getPublicEmployees() {
     const response =
       await this.client.get(
@@ -349,11 +289,12 @@ class ApiClient {
   }
 
   async getPublicProducts() {
-    const response =
-      await this.client.get(
-        '/api/public/products'
-      );
+    const response = await this.client.get('/api/public/products');
+    return normalizeCategoryResponse(response.data);
+  }
 
+  async getPublicCategories(kind: 'product' | 'gallery'): Promise<ApiResponse<Category[]>> {
+    const response = await this.client.get(`/api/public/${kind}-categories`);
     return response.data;
   }
 
@@ -367,7 +308,7 @@ class ApiClient {
         )}`
       );
 
-    return response.data;
+    return normalizeCategoryResponse(response.data);
   }
 
   async getPublicGallery(): Promise<
@@ -378,7 +319,7 @@ class ApiClient {
         '/api/public/gallery'
       );
 
-    return response.data;
+    return normalizeCategoryResponse(response.data) as ApiResponse<GalleryItem[]>;
   }
 
   async getContent(key: string) {
@@ -407,6 +348,11 @@ class ApiClient {
         '/api/public/contact-info'
       );
 
+    return response.data;
+  }
+
+  async getCompanyDetails(): Promise<ApiResponse<CompanyDetails>> {
+    const response = await this.client.get('/api/public/company-details');
     return response.data;
   }
 
@@ -447,14 +393,24 @@ class ApiClient {
     return response.data;
   }
 
+  async getAdminCompanyDetails(): Promise<ApiResponse<CompanyDetails>> {
+    const response = await this.client.get('/api/admin/company-details');
+    return response.data;
+  }
+
+  async updateCompanyDetails(data: Omit<CompanyDetails, 'id' | 'updated_at'>): Promise<ApiResponse<CompanyDetails>> {
+    const response = await this.client.put('/api/admin/company-details', data);
+    return response.data;
+  }
+
   // ============================================================
   // BOARD MEMBERS
   // ============================================================
 
-  async getAdminBoardMembers() {
+  async getAdminBoardMembers(params: PageRequest): Promise<PaginatedResponse<BoardMember>> {
     const response =
       await this.client.get(
-        '/api/admin/board_members'
+        '/api/admin/board_members', { params }
       );
 
     return response.data;
@@ -497,16 +453,40 @@ class ApiClient {
   }
 
   // ============================================================
+  // TEAM MEMBERS
+  // ============================================================
+
+  async getAdminTeamMembers(params: PageRequest): Promise<PaginatedResponse<TeamMember>> {
+    const response = await this.client.get('/api/admin/team_members', { params });
+    return response.data;
+  }
+
+  async createTeamMember(data: ApiData) {
+    const response = await this.client.post('/api/admin/team_members', data);
+    return response.data;
+  }
+
+  async updateTeamMember(id: string | number, data: ApiData) {
+    const response = await this.client.put(`/api/admin/team_members/${id}`, data);
+    return response.data;
+  }
+
+  async deleteTeamMember(id: string | number) {
+    const response = await this.client.delete(`/api/admin/team_members/${id}`);
+    return response.data;
+  }
+
+  // ============================================================
   // PRODUCTS
   // ============================================================
 
-  async getAdminProducts() {
+  async getAdminProducts(params: PageRequest): Promise<PaginatedResponse<Product>> {
     const response =
       await this.client.get(
-        '/api/admin/products'
+        '/api/admin/products', { params }
       );
 
-    return response.data;
+    return normalizeCategoryResponse(response.data);
   }
 
   async createProduct(
@@ -546,18 +526,43 @@ class ApiClient {
   }
 
   // ============================================================
+  // CATEGORY MANAGEMENT
+  // ============================================================
+
+  private categoryPath(kind: 'product' | 'gallery') {
+    return `/api/admin/${kind}-categories`;
+  }
+
+  async getAdminCategories(kind: 'product' | 'gallery', params: PageRequest): Promise<PaginatedResponse<Category>> {
+    const response = await this.client.get(this.categoryPath(kind), { params });
+    return response.data;
+  }
+
+  async createCategory(kind: 'product' | 'gallery', data: Pick<Category, 'name' | 'slug'> & Partial<Pick<Category, 'description' | 'sort_order'>>): Promise<ApiResponse<Category>> {
+    const response = await this.client.post(this.categoryPath(kind), data);
+    return response.data;
+  }
+
+  async updateCategory(kind: 'product' | 'gallery', id: string, data: Partial<Pick<Category, 'name' | 'slug' | 'description' | 'sort_order'>>): Promise<ApiResponse<Category>> {
+    const response = await this.client.put(`${this.categoryPath(kind)}/${id}`, data);
+    return response.data;
+  }
+
+  async deleteCategory(kind: 'product' | 'gallery', id: string): Promise<ApiResponse<unknown>> {
+    const response = await this.client.delete(`${this.categoryPath(kind)}/${id}`);
+    return response.data;
+  }
+
   // GALLERY
   // ============================================================
 
-  async getAdminGallery(): Promise<
-    ApiResponse<GalleryItem[]>
-  > {
+  async getAdminGallery(params: PageRequest): Promise<PaginatedResponse<GalleryItem>> {
     const response =
       await this.client.get(
-        '/api/admin/gallery'
+        '/api/admin/gallery', { params }
       );
 
-    return response.data;
+    return normalizeCategoryResponse(response.data) as PaginatedResponse<GalleryItem>;
   }
 
   async createGalleryItem(
@@ -606,10 +611,10 @@ class ApiClient {
   // CONTENT
   // ============================================================
 
-  async getAdminContent() {
+  async getAdminContent(params: PageRequest): Promise<PaginatedResponse<ContentBlock>> {
     const response =
       await this.client.get(
-        '/api/admin/content'
+        '/api/admin/content', { params }
       );
 
     return response.data;
@@ -634,10 +639,10 @@ class ApiClient {
   // EMPLOYEES
   // ============================================================
 
-  async getEmployees() {
+  async getEmployees(params: PageRequest): Promise<PaginatedResponse<User>> {
     const response =
       await this.client.get(
-        '/api/admin/employees'
+        '/api/admin/employees', { params }
       );
 
     return response.data;
@@ -696,19 +701,6 @@ class ApiClient {
     const response =
       await this.client.delete(
         `/api/admin/employees/${id}`
-      );
-
-    return response.data;
-  }
-
-  async updateEmployeeRole(
-    id: string | number,
-    data: ApiData
-  ) {
-    const response =
-      await this.client.patch(
-        `/api/admin/employees/${id}/role`,
-        data
       );
 
     return response.data;

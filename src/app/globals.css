@@ -59,6 +59,40 @@
   .form-label {
     @apply block text-sm font-medium text-gray-700 mb-1.5;
   }
+
+  .modal-panel .form-input {
+    @apply min-h-11 rounded-xl border-gray-200 bg-gray-50/60 text-gray-900 placeholder:text-gray-400 focus:bg-white focus:ring-pcfi-green-200;
+  }
+
+  .modal-panel .form-label {
+    @apply font-semibold text-gray-700;
+  }
+
+  .modal-panel input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .modal-panel textarea,
+  .modal-panel select {
+    @apply min-h-11 min-w-0 max-w-full transition-colors focus:border-pcfi-green-500 focus:outline-none focus:ring-2 focus:ring-pcfi-green-200;
+  }
+
+  .modal-panel input[type='file'] {
+    @apply min-w-0 max-w-full rounded-xl border border-dashed border-pcfi-green-200 bg-pcfi-green-50/50 p-2;
+  }
+
+  .modal-actions {
+    @apply flex flex-col-reverse gap-2.5 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end;
+  }
+
+  .modal-actions > button {
+    @apply inline-flex min-h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pcfi-green-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto;
+  }
+
+  .modal-actions > button:first-child {
+    @apply border border-gray-200 bg-white text-gray-700 hover:bg-gray-50;
+  }
+
+  .modal-actions > .btn-primary {
+    @apply shadow-sm hover:translate-y-0 hover:shadow-md;
+  }
 }
 
 /* Scrollbar styling */

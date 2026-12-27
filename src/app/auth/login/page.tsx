@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, Leaf, Lock, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { isAxiosError } from 'axios';
 import { useAuth } from '@/lib/auth-context';
 
 const schema = z.object({
@@ -33,7 +34,15 @@ export default function LoginPage() {
       toast.success('Welcome back!');
       router.push('/admin/dashboard');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Login failed';
+      const backendMessage = isAxiosError<{
+        message?: string | string[];
+        error?: string;
+      }>(err)
+        ? err.response?.data?.message || err.response?.data?.error
+        : undefined;
+      const message = Array.isArray(backendMessage)
+        ? backendMessage.join(', ')
+        : backendMessage || (err instanceof Error ? err.message : 'Login failed');
       toast.error(message);
     } finally {
       setIsLoading(false);

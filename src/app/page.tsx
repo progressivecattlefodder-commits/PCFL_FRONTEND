@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Phone, ArrowRight, Leaf, Award, Users, CheckCircle } from 'lucide-react';
@@ -10,6 +11,8 @@ import { HeroSection, Product } from '@/types';
 import IMAGE from '@/lib/assets';
 import { publicHeroSnapshot, publicProductsSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
+import { queryKeys } from '@/lib/query-client';
+import ImageKitImage from '@/components/ui/ImageKitImage';
 
 // Extend Window interface to recognize the YouTube IFrame API
 declare global {
@@ -95,42 +98,46 @@ function HeroBackgroundVideo() {
 
 export default function HomePage() {
   const { language, t, text } = useLanguage();
-  const [hero, setHero] = useState<HeroSection>(publicHeroSnapshot);
-  const [products, setProducts] = useState<Product[]>(publicProductsSnapshot);
-  const [chairmanMsg, setChairmanMsg] = useState(
-    '“At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions.”'
-  );
-  const [chairmanMsgNe, setChairmanMsgNe] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { data: fetchedHero } = useQuery({
+    queryKey: queryKeys.public.hero,
+    queryFn: async (): Promise<HeroSection> => {
+      const res = await api.getHero();
+      if (!res.success || !res.data) throw new Error('Failed to load hero');
+      return res.data;
+    },
+  });
+  const { data: fetchedProducts, isPending: productsPending } = useQuery({
+    queryKey: queryKeys.public.products,
+    queryFn: async (): Promise<Product[]> => {
+      const res = await api.getPublicProducts();
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load products');
+      return res.data;
+    },
+  });
+  const { data: chairmanData } = useQuery({
+    queryKey: queryKeys.public.chairmanMessage,
+    queryFn: async () => {
+      const res = await api.getContent('chairman_message');
+      if (!res.success || !res.data) throw new Error('Failed to load chairman message');
+      return res.data;
+    },
+  });
+  const hero = fetchedHero ?? publicHeroSnapshot;
+  const products = fetchedProducts ?? publicProductsSnapshot;
+  const chairmanMsg = chairmanData?.content
+    ? chairmanData.content.replace(/\s*[—–-]\s*Mr\.\s*Gopal Thapa\.?$/i, '').trim()
+    : '“At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions.”';
+  const chairmanMsgNe = typeof chairmanData?.translations?.ne?.content === 'string'
+    ? chairmanData.translations.ne.content : '';
+  const isLoading = productsPending && publicProductsSnapshot.length === 0;
   const [activeCategory, setActiveCategory] = useState('All');
-
-  useEffect(() => {
-    Promise.all([
-      api.getHero().catch(() => ({ success: false })),
-      api.getPublicProducts().catch(() => ({ success: false, data: [] })),
-      api.getContent('chairman_message').catch(() => ({ success: false })),
-    ])
-      .then(([heroRes, productsRes, chairmanRes]) => {
-        if (heroRes.success && heroRes.data) setHero(heroRes.data);
-        if (productsRes.success) setProducts(productsRes.data);
-        if (chairmanRes.success && chairmanRes.data) {
-          setChairmanMsg(
-            chairmanRes.data.content
-              .replace(/\s*[—–-]\s*Mr\.\s*Gopal Thapa\.?$/i, '')
-              .trim()
-          );
-          const translatedContent = chairmanRes.data.translations?.ne?.content;
-          if (typeof translatedContent === 'string') setChairmanMsgNe(translatedContent);
-        }
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
 
   const categories = ['All', ...Array.from(new Set(products.map((p) => p.category)))];
   const filteredProducts =
     activeCategory === 'All'
       ? products
       : products.filter((p) => p.category === activeCategory);
+  const featuredProducts = filteredProducts.slice(0, 6);
 
   return (
     <PublicLayout>
@@ -229,23 +236,25 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-          ) : filteredProducts.length === 0 ? (
+          ) : featuredProducts.length === 0 ? (
             <div className="text-center py-16 text-gray-500 bg-white rounded-2xl border border-gray-100">
               {t('No products found in this category.')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {filteredProducts.map((product, idx) => (
+              {featuredProducts.map((product, idx) => (
                 <div
                   key={product.id || idx}
                   className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 flex flex-col"
                 >
                   <div className="relative h-56 w-full bg-gray-100">
-                    <Image
+                    <ImageKitImage
                       src={getProductImage(product, idx)}
+                      widths={[320, 480, 640, 800, 960]}
+                      quality={65}
                       alt={text(product.name, product.translations?.ne, 'name')}
                       fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) calc((100vw - 56px) / 2), 400px"
                       className="object-cover"
                     />
                     <div className="absolute top-4 left-4">

@@ -3,12 +3,12 @@
 import {
   useEffect,
   useState,
-  useCallback,
   ChangeEvent,
-  useRef,
 } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import Image from 'next/image';
+import ImageKitImage from '@/components/ui/ImageKitImage';
+import Link from 'next/link';
 
 import {
   Plus,
@@ -17,8 +17,6 @@ import {
   Search,
   Eye,
   EyeOff,
-  Upload,
-  Loader2,
   ImageOff,
 } from 'lucide-react';
 
@@ -26,6 +24,8 @@ import toast from 'react-hot-toast';
 
 import { api } from '@/lib/api';
 import { getImageUploadError } from '@/lib/upload-validation';
+import { usePendingImage } from '@/lib/use-pending-image';
+import { queryKeys, refreshAdminData } from '@/lib/query-client';
 import type {
   ApiResponse,
   GalleryItem,
@@ -34,12 +34,13 @@ import type {
 import Modal from '@/components/ui/Modal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Badge from '@/components/ui/Badge';
+import Pagination, { defaultPagination } from '@/components/admin/Pagination';
 
 interface GalleryForm {
   title: string;
   description: string;
   image_url: string;
-  category: string;
+  category_id: string;
   sort_order: number;
   is_published: boolean;
   title_ne: string;
@@ -51,7 +52,7 @@ const emptyForm: GalleryForm = {
   title: '',
   description: '',
   image_url: '',
-  category: 'Production',
+  category_id: '',
   sort_order: 0,
   is_published: true,
   title_ne: '',
@@ -60,8 +61,27 @@ const emptyForm: GalleryForm = {
 };
 
 export default function AdminGalleryPage() {
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const { data: galleryPage, isPending: loading } = useQuery({
+    queryKey: [...queryKeys.admin.gallery, page, limit],
+    queryFn: async () => {
+      const response = await api.getAdminGallery({ page, limit });
+      if (response?.success && Array.isArray(response.data)) return response;
+      throw new Error('Failed to load gallery items');
+    },
+  });
+  const items = galleryPage?.data ?? [];
+  const pagination = galleryPage?.pagination ?? { ...defaultPagination, page, limit };
+  const { data: categories = [] } = useQuery({
+    queryKey: queryKeys.admin.galleryCategories,
+    queryFn: async () => {
+      const res = await api.getPublicCategories('gallery');
+      if (!res.success || !res.data) throw new Error('Failed to load gallery categories');
+      return res.data;
+    },
+  });
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -69,44 +89,29 @@ export default function AdminGalleryPage() {
   const [form, setForm] = useState<GalleryForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const { file: pendingImage, previewUrl, setFile: setPendingImage } = usePendingImage();
   const [imageError, setImageError] = useState<Record<string, boolean>>({});
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // ============================================================
-  // FETCH GALLERY
-  // ============================================================
-
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
-
-    try {
-      const response = await api.getAdminGallery();
-
-      if (response?.success && Array.isArray(response.data)) {
-        setItems(response.data);
-      } else if (Array.isArray(response)) {
-        setItems(response as unknown as GalleryItem[]);
-      } else {
-        setItems([]);
-      }
-    } catch (error) {
-      console.error('Failed to load gallery items:', error);
-      toast.error('Failed to load gallery items');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    if (!modalOpen) setPendingImage(null);
+  }, [modalOpen, setPendingImage]);
 
   useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('new') !== '1') return;
+    setForm({ ...emptyForm });
+    setEditingId(null);
+    setModalOpen(true);
+    url.searchParams.delete('new');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, []);
 
   // ============================================================
   // CREATE
   // ============================================================
 
   const openCreate = () => {
+    setPendingImage(null);
     setForm({ ...emptyForm });
     setEditingId(null);
     setModalOpen(true);
@@ -117,12 +122,13 @@ export default function AdminGalleryPage() {
   // ============================================================
 
   const openEdit = (item: GalleryItem) => {
+    setPendingImage(null);
     const ne = item.translations?.ne ?? {};
     setForm({
       title: item.title || '',
       description: item.description || '',
       image_url: item.image_url || '',
-      category: item.category || 'Production',
+      category_id: item.category_id ?? '',
       sort_order: typeof item.sort_order === 'number' ? item.sort_order : 0,
       is_published: !!item.is_published,
       title_ne: typeof ne.title === 'string' ? ne.title : '',
@@ -138,7 +144,7 @@ export default function AdminGalleryPage() {
   // IMAGE UPLOAD
   // ============================================================
 
-  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (!file) {
@@ -147,36 +153,11 @@ export default function AdminGalleryPage() {
     const validationError = getImageUploadError(file);
     if (validationError) {
       toast.error(validationError);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      event.target.value = '';
       return;
     }
-
-    setUploadingImage(true);
-
-    try {
-      const response = await api.uploadMedia(file);
-      const imageUrl = response?.url;
-
-      if (imageUrl) {
-        setForm((current) => ({
-          ...current,
-          image_url: imageUrl,
-        }));
-
-        toast.success('Image uploaded successfully');
-      } else {
-        toast.error('Invalid response from upload server');
-      }
-    } catch (error) {
-      console.error('Image upload failed:', error);
-      toast.error('Failed to upload image');
-    } finally {
-      setUploadingImage(false);
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
+    setPendingImage(file);
+    event.target.value = '';
   };
 
   // ============================================================
@@ -184,18 +165,29 @@ export default function AdminGalleryPage() {
   // ============================================================
 
   const handleSave = async () => {
-    if (!form.title.trim() || !form.image_url.trim()) {
-      toast.error('Title and image URL are required');
+    if (!form.title.trim() || (!pendingImage && !form.image_url.trim())) {
+      toast.error('Title and image are required');
       return;
     }
 
     setSaving(true);
 
     try {
+      let imageUrl = form.image_url;
+      if (pendingImage) {
+        setUploadingImage(true);
+        const uploaded = await api.uploadImageKit('gallery', pendingImage);
+        imageUrl = uploaded.url;
+        setForm((current) => ({ ...current, image_url: imageUrl }));
+        setPendingImage(null);
+        setUploadingImage(false);
+      }
       let response: ApiResponse<GalleryItem>;
       const { title_ne, description_ne, category_ne, ...englishForm } = form;
       const payload = {
         ...englishForm,
+        category_id: form.category_id || null,
+        image_url: imageUrl,
         translations: { ne: { title: title_ne, description: description_ne, category: category_ne } },
       };
 
@@ -210,15 +202,16 @@ export default function AdminGalleryPage() {
         setModalOpen(false);
         setForm({ ...emptyForm });
         setEditingId(null);
-        await fetchItems();
+        await refreshAdminData(queryClient, queryKeys.admin.gallery);
       } else {
         toast.error(response?.message || 'Failed to save gallery item');
       }
     } catch (error) {
       console.error('Failed to save gallery item:', error);
-      toast.error('Failed to save gallery item');
+      toast.error(error instanceof Error ? error.message : 'Failed to save gallery item');
     } finally {
       setSaving(false);
+      setUploadingImage(false);
     }
   };
 
@@ -235,7 +228,7 @@ export default function AdminGalleryPage() {
       await api.deleteGalleryItem(deleteId);
       toast.success('Gallery item deleted');
       setDeleteId(null);
-      await fetchItems();
+      await refreshAdminData(queryClient, queryKeys.admin.gallery);
     } catch (error) {
       console.error('Failed to delete gallery item:', error);
       toast.error('Failed to delete item');
@@ -253,7 +246,7 @@ export default function AdminGalleryPage() {
       });
 
       toast.success(item.is_published ? 'Unpublished' : 'Published');
-      await fetchItems();
+      await refreshAdminData(queryClient, queryKeys.admin.gallery);
     } catch (error) {
       console.error('Failed to update status:', error);
       toast.error('Failed to update status');
@@ -285,17 +278,14 @@ export default function AdminGalleryPage() {
             Gallery
           </h1>
           <p className="text-gray-500 text-sm mt-0.5">
-            {items.length} total images
+            {pagination.total} total images
           </p>
         </div>
 
-        <button
-          onClick={openCreate}
-          className="btn-primary flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Add Image
-        </button>
+        <div className="flex items-center gap-2">
+          <Link href="/admin/gallery-categories" className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50">Manage Categories</Link>
+          <button onClick={openCreate} className="btn-primary flex items-center gap-2"><Plus className="w-4 h-4" />Add Image</button>
+        </div>
       </div>
 
       {/* SEARCH */}
@@ -306,12 +296,13 @@ export default function AdminGalleryPage() {
             type="text"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search gallery…"
+            placeholder="Search this page…"
             className="form-input pl-10 w-full"
           />
         </div>
       </div>
 
+      <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={(value) => { setPage(1); setLimit(value); }} />
       {/* CONTENT */}
       {loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -336,10 +327,13 @@ export default function AdminGalleryPage() {
               {/* IMAGE */}
               <div className="relative aspect-square bg-gray-100">
                 {item.image_url && !imageError[item.id] ? (
-                  <Image
+                  <ImageKitImage
                     src={item.image_url}
+                    widths={[160, 240, 360, 480, 640]}
+                    quality={60}
                     alt={item.title || 'Gallery image'}
                     fill
+                    sizes="(max-width: 639px) calc((100vw - 64px) / 2), (max-width: 1023px) calc((100vw - 80px) / 3), 280px"
                     className="object-cover"
                     onError={() =>
                       setImageError((previous) => ({
@@ -411,7 +405,7 @@ export default function AdminGalleryPage() {
       {/* CREATE / EDIT MODAL */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => { if (!saving) setModalOpen(false); }}
         title={editingId ? 'Edit Image' : 'Add Image'}
         size="md"
       >
@@ -455,44 +449,35 @@ export default function AdminGalleryPage() {
             <label className="form-label block text-sm font-medium mb-1">
               Image *
             </label>
-            <div className="flex items-center gap-3">
-              <input
-                className="form-input flex-1"
-                value={form.image_url}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    image_url: event.target.value,
-                  }))
-                }
-                placeholder="https://... or upload a file"
-              />
-
-              <label className="btn-secondary flex items-center gap-2 cursor-pointer py-2 px-3 text-sm shrink-0 border rounded-lg hover:bg-gray-50">
-                {uploadingImage ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4" />
-                )}
-                Upload
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
-            </div>
+            <input
+              type="file"
+                  aria-label="Choose gallery image"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleImageUpload}
+              disabled={saving}
+              className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-pcfi-green-100 file:px-3 file:py-2 file:font-medium file:text-pcfi-green-800 hover:file:bg-pcfi-green-200 disabled:opacity-50"
+            />
+            {pendingImage && <p className="mt-1 text-xs text-gray-500">{pendingImage.name} is ready to upload when you save.</p>}
+            {uploadingImage && <p className="mt-1 text-xs text-gray-500" role="status">Uploading image…</p>}
+            <input
+              className="form-input mt-2 w-full"
+              aria-label="Gallery image URL"
+              value={form.image_url}
+              onChange={(event) => { setPendingImage(null); setForm((current) => ({ ...current, image_url: event.target.value })); }}
+              placeholder="Or paste an image URL"
+            />
           </div>
 
           {/* IMAGE PREVIEW */}
-          {form.image_url && (
+          {(previewUrl || form.image_url) && (
             <div className="relative h-40 rounded-lg overflow-hidden bg-gray-100 border border-gray-200">
-              <Image
-                src={form.image_url}
+              <ImageKitImage
+                src={previewUrl || form.image_url}
+                widths={[320, 480, 640, 800]}
+                quality={68}
                 alt="Preview"
                 fill
+                sizes="640px"
                 className="object-cover"
               />
             </div>
@@ -517,25 +502,18 @@ export default function AdminGalleryPage() {
           </div>
 
           {/* CATEGORY + SORT */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="form-label block text-sm font-medium mb-1">
                 Category
               </label>
               <select
                 className="form-input w-full"
-                value={form.category}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    category: event.target.value,
-                  }))
-                }
+                value={form.category_id}
+                onChange={(event) => setForm((current) => ({ ...current, category_id: event.target.value }))}
               >
-                <option value="Production">Production</option>
-                <option value="Farm">Farm</option>
-                <option value="Team">Team</option>
-                <option value="Events">Events</option>
+                <option value="">Uncategorized</option>
+                {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
               </select>
             </div>
 
@@ -581,9 +559,10 @@ export default function AdminGalleryPage() {
           </div>
 
           {/* BUTTONS */}
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="modal-actions">
             <button
               onClick={() => setModalOpen(false)}
+              disabled={saving}
               className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
             >
               Cancel

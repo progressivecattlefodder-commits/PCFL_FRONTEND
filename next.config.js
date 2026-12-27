@@ -1,4 +1,10 @@
 /** @type {import('next').NextConfig} */
+if (!process.env.BACKEND_URL) {
+  throw new Error('BACKEND_URL is required; copy .env.example to .env.local');
+}
+const backendUrl = process.env.BACKEND_URL.replace(/\/$/, '');
+const backend = new URL(backendUrl);
+
 const nextConfig = {
   output: 'standalone',
   images: {
@@ -9,15 +15,9 @@ const nextConfig = {
         hostname: '**',
       },
       {
-        protocol: 'http',
-        hostname: 'localhost',
-        port: '8080',
-        pathname: '/**',
-      },
-      {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-        port: '8080',
+        protocol: backend.protocol.replace(':', ''),
+        hostname: backend.hostname,
+        port: backend.port,
         pathname: '/**',
       },
     ],
@@ -26,15 +26,11 @@ const nextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: process.env.NODE_ENV === 'production'
-       ? 'https://pcfl-backend.onrender.com/api/:path*'
-        : 'http://localhost:8080/api/:path*',
+        destination: `${backendUrl}/api/:path*`,
       },
       {
         source: '/r/:slug',
-        destination: process.env.NODE_ENV === 'production'
-          ? 'https://pcfl-backend.onrender.com/r/:slug'
-          : 'http://localhost:8080/r/:slug',
+        destination: `${backendUrl}/r/:slug`,
       },
     ];
   },

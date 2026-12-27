@@ -10,6 +10,7 @@ import {
 import { usePathname } from 'next/navigation';
 import { api } from '@/lib/api';
 import { User } from '@/types';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface AuthContextType {
   user: User | null;
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const pathname = usePathname();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let isMounted = true;
@@ -63,9 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const res = await api.login(email, password);
     if (res.success && res.data) {
+      queryClient.clear();
       setUser(res.data.user);
     } else {
-      throw new Error(res.error || res.message || 'Login failed');
+      throw new Error(res.message || res.error || 'Login failed');
     }
   };
 
@@ -75,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Silently handle backend logout call failure
     } finally {
+      queryClient.clear();
       setUser(null);
     }
   };

@@ -1,20 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { Target, Eye as EyeIcon, Phone, Mail, MapPin, Briefcase } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
+import { queryKeys } from '@/lib/query-client';
+import { imagekitUrl } from '@/lib/imagekit-url';
 import { ContentBlock, ContactInfo } from '@/types';
-import { IMAGE } from '@/lib/assets';
 import { useLanguage } from '@/lib/language-context';
+import { useCompanyDetails } from '@/lib/use-company-details';
 
 interface BoardMember {
   id: string | number;
   full_name: string;
   title: string;
-  status?: string;
+  honorifics?: string;
   bio?: string;
   translations?: { ne?: Record<string, unknown> };
   image_url?: string;
@@ -22,140 +25,14 @@ interface BoardMember {
   is_published?: boolean;
 }
 
-interface EmployeeUser {
-  id: string | number;
-  email?: string;
+interface TeamMember {
+  id: string;
   full_name: string;
-  full_name_ne?: string;
-  role?: string;
   title: string;
-  title_ne?: string;
-  status?: string;
-  is_active?: boolean;
-  avatar_url?: string;
+  honorifics?: string;
+  translations?: { ne?: Record<string, unknown> };
+  image_url?: string;
 }
-
-// Fallback Board Members Data
-const FALLBACK_BOARD_MEMBERS: BoardMember[] = [
-  {
-    id: 5,
-    status: 'Mr.',
-    full_name: 'Gopal Thapa',
-    title: 'Executive Chairman',
-    image_url: '/images/branding/Chairman.webp',
-    bio: "Gopal Thapa is an agribusiness entrepreneur with over 12 years of experience in Nepal's agriculture and livestock sectors. Through sustained engagement with livestock farmers and rural communities, he has focused on raising agricultural productivity, lowering production costs, and advancing the commercialization of farming practices. As Chairman of Progressive Cattle Fodder Industries Ltd., he leads the company's strategy for strengthening Nepal's livestock value chain and modernizing fodder production.",
-  },
-  {
-    id: 1,
-    status: 'Dr.',
-    full_name: 'Keshav Bhasyal, PhD',
-    title: 'Director',
-    image_url: '/images/Personalities/Per_4.png',
-    bio: 'Dr. Keshav Bhasyal is an international relations and labour policy expert with over 15 years of experience in policy development, labour migration, employment, and social protection. He holds a PhD in International Relations from Jawaharlal Nehru University and has worked with the ILO, World Bank, Asian Development Bank, the Government of Nepal, and Tribhuvan University on policy reform and institutional development.',
-  },
-  {
-    id: 2,
-    status: 'Mr.',
-    full_name: 'Surya Prasad Sedhai',
-    title: 'Director',
-    image_url: '/images/Personalities/Per_2.jpeg',
-    bio: 'Surya Prasad Sedhai is a public administration and governance professional with over 30 years of service in the Government of Nepal, including as Joint Secretary at the Ministry of Home Affairs and National Director of the Nepal National Single Window Project. He led the integration of 47 government agencies to modernize trade facilitation in line with WTO and WCO standards.',
-  },
-  {
-    id: 3,
-    status: 'Dr.',
-    full_name: 'Bidur Prasad Pandit',
-    title: 'Director',
-    image_url: '/images/Personalities/Per_1.jpeg',
-    bio: 'Dr. Bidur Prasad Pandit is a medical professional and investor with over eight years of experience in investment management across renewable energy, tourism, agriculture, and capital markets. His work spans project financing, investment analysis, and corporate governance, supporting the growth of infrastructure and manufacturing ventures.',
-  },
-  {
-    id: 4,
-    status: 'Mr.',
-    full_name: 'Dhiraj Koirala',
-    title: 'Director',
-    image_url: '/images/Personalities/Per_3.jpeg',
-    bio: "Dhiraj Koirala is an international development professional with over 15 years of experience with the United Nations, the International Organization for Migration, and government institutions across Nepal, the United States, Qatar, and Central Africa. He holds a master's degree in political science and a certificate in peace and conflict management.",
-  },
-];
-
-// Employee server-data switch
-// Public employee cards use the admin-managed records; the local list remains
-// available as a fallback if the API is asleep or has no public employees.
-const USE_SERVER_EMPLOYEES = true;
-
-// Fallback Employees Data
-const FALLBACK_EMPLOYEES: EmployeeUser[] = [
-  {
-    id: 2,
-    status: 'Mr.',
-    full_name: 'Sunil Pandey',
-    title: 'Production Manager',
-    avatar_url: '/images/Personalities/emp_1.webp',
-  },
-  {
-    id: 6,
-    status: 'Mrs.',
-    full_name: 'Subhadra Pandey Thapa',
-    title: 'Company Secretary',
-    avatar_url: '/images/Personalities/emp_2.webp',
-  },
-  {
-    id: 5,
-    status: 'Mr.',
-    full_name: 'Devendra Kr. Yadav',
-    title: 'Office Manager',
-    avatar_url: '/images/Personalities/emp_7.jpeg',
-  },
-  {
-    id: 3,
-    status: 'Mr.',
-    full_name: 'Gokarna Budhathoki',
-    title: 'Plant Assistant',
-    avatar_url: '/images/Personalities/emp_4.webp',
-  },
-  {
-    id: 5,
-    status: 'Er.',
-    full_name: 'Ladali Gupta ',
-    title: 'International Business Executive',
-    avatar_url: '/images/Personalities/emp_5.png',
-  },
-  {
-    id: 6,
-    status: 'Mr.',
-    full_name: 'Diwash Acharya',
-    title: 'IT Head',
-    avatar_url: '/images/Personalities/emp_6.png',
-  },
-  {
-    id: 6,
-    status: 'Mrs.',
-    full_name: 'Amrita Bhattarai',
-    title: 'Accountant',
-    avatar_url: '/images/Personalities/emp_8.jpeg',
-  },
-  {
-    id: 6,
-    status: 'Mr.',
-    full_name: 'Harish Pant',
-    title: 'Veterinary Technician',
-    avatar_url: '/images/Personalities/emp_9.png',
-  },
-  
-];
-
-const FALLBACK_CONTACT: ContactInfo = {
-  phone: '+977-9714503903',
-  phone_cor: '+977-9714503903 / +977-9714503906 / 01 5930425',
-  phone_pro: '+977-9855089486',
-  email: 'progressive2078cattle@gmail.com',
-  address_cor: 'Chapali, Budhanilkantha-03, Kathmandu',
-  address_pro: 'Sarlahi, Madhesh, Nepal',
-  address: 'Chapali, Budhanilkantha-03, Kathmandu',
-  social: {},
-  tagline: 'Healthy Cow, Happy Farmer',
-};
 
 // Helper to resolve absolute image URLs
 const resolveImageUrl = (url?: string) => {
@@ -171,9 +48,7 @@ const resolveImageUrl = (url?: string) => {
 
   if (url.startsWith('/images/')) return url;
 
-  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
-
-  return `${baseUrl.replace(/\/$/, '')}/${url.replace(/^\//, '')}`;
+  return `/${url.replace(/^\//, '')}`;
 };
 
 // Animation Configurations
@@ -208,7 +83,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
     setHasError(false);
   }, [member.image_url]);
 
-  const statusPrefix = member.status ? `${member.status.trim()} ` : '';
+  const statusPrefix = member.honorifics ? `${member.honorifics.trim()} ` : '';
   const showFullBio = isExpanded || isHovered;
 
   return (
@@ -224,7 +99,7 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
       <div className="relative w-32 h-32 rounded-full overflow-hidden bg-pcfi-green-50 mb-5 shrink-0 border-2 border-pcfi-green-100 group-hover:border-pcfi-green-600 transition-colors shadow-sm flex items-center justify-center">
         {imgSrc && !hasError ? (
           <Image
-            src={imgSrc}
+            src={imagekitUrl(imgSrc, 640, 70)}
             alt={text(member.full_name, member.translations?.ne, 'full_name')}
             fill
             sizes="128px"
@@ -283,19 +158,19 @@ function BoardMemberCard({ member }: { member: BoardMember }) {
   );
 }
 
-function EmployeeCard({ employee }: { employee: EmployeeUser }) {
-  const { language, t } = useLanguage();
-  const employeeName = language === 'ne' ? employee.full_name_ne || employee.full_name : employee.full_name;
-  const resolvedUrl = resolveImageUrl(employee.avatar_url);
+function EmployeeCard({ employee }: { employee: TeamMember }) {
+  const { text } = useLanguage();
+  const employeeName = text(employee.full_name, employee.translations?.ne, 'full_name');
+  const resolvedUrl = resolveImageUrl(employee.image_url);
   const [avatarSrc, setAvatarSrc] = useState<string>(resolvedUrl);
   const [hasError, setHasError] = useState(false);
 
-  const statusPrefix = employee.status ? `${employee.status.trim()} ` : '';
+  const statusPrefix = employee.honorifics ? `${employee.honorifics.trim()} ` : '';
 
   useEffect(() => {
-    setAvatarSrc(resolveImageUrl(employee.avatar_url));
+    setAvatarSrc(resolveImageUrl(employee.image_url));
     setHasError(false);
-  }, [employee.avatar_url]);
+  }, [employee.image_url]);
 
   return (
     <motion.div
@@ -307,7 +182,7 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
       <div className="relative w-20 h-20 rounded-full overflow-hidden bg-pcfi-green-100 shrink-0 border-2 border-pcfi-green-500 shadow-sm group-hover:border-pcfi-gold-500 transition-colors flex items-center justify-center">
         {avatarSrc && !hasError ? (
           <Image
-            src={avatarSrc}
+            src={imagekitUrl(avatarSrc, 160, 60)}
             alt={employeeName || 'Team Member'}
             fill
             sizes="80px"
@@ -335,7 +210,7 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
         <div className="flex items-center gap-1.5 text-xs text-pcfi-green-700 font-medium mt-1">
           <Briefcase className="w-3.5 h-3.5 shrink-0 text-pcfi-gold-600" />
           <span className="font-bold text-md text-pcfi-gold-600 truncate">
-            {language === 'ne' ? employee.title_ne || t(employee.title) : employee.title}
+            {text(employee.title, employee.translations?.ne, 'title')}
           </span>
         </div>
       </div>
@@ -345,129 +220,51 @@ function EmployeeCard({ employee }: { employee: EmployeeUser }) {
 
 export default function AboutPage() {
   const { t, text } = useLanguage();
-  const [blocks, setBlocks] = useState<Record<string, ContentBlock>>({});
-  const [contact, setContact] = useState<ContactInfo | null>(FALLBACK_CONTACT);
-  const [contactNe, setContactNe] = useState<Record<string, unknown>>({});
-  const [boardMembers, setBoardMembers] = useState<BoardMember[]>(FALLBACK_BOARD_MEMBERS);
-  const [employees, setEmployees] = useState<EmployeeUser[]>(FALLBACK_EMPLOYEES);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    const fetchAllData = async () => {
-      try {
-        /*
-         * Employee data:
-         * - USE_SERVER_EMPLOYEES = true  -> fetch from server
-         * - USE_SERVER_EMPLOYEES = false -> use fallback data only
-         */
-        const fetchEmployeesFn = USE_SERVER_EMPLOYEES
-          ? (
-              typeof api.getPublicEmployees === 'function'
-                ? api.getPublicEmployees()
-                : api.getEmployees()
-            )
-          : Promise.resolve(null);
-
-        const [
-          aboutRes,
-          contactRes,
-          boardRes,
-          employeeRes,
-        ] = await Promise.all([
-          api.getAbout().catch((err) => {
-            console.error('Error fetching About:', err);
-            return null;
-          }),
-
-          api.getContactInfo().catch((err) => {
-            console.error('Error fetching Contact:', err);
-            return null;
-          }),
-
-          api.getBoardMembers().catch((err) => {
-            console.error('Error fetching Board:', err);
-            return null;
-          }),
-
-          fetchEmployeesFn.catch((err) => {
-            console.error('Error fetching Employees:', err);
-            return null;
-          }),
-        ]);
-
-        const extractData = (res: any) => {
-          if (!res) return [];
-          if (Array.isArray(res)) return res;
-          if (res.success && Array.isArray(res.data)) return res.data;
-          if (Array.isArray(res.data)) return res.data;
-          return [];
-        };
-
-        // About data
-        const aboutData = extractData(aboutRes);
-
-        if (aboutData.length > 0) {
-          const map: Record<string, ContentBlock> = {};
-
-          aboutData.forEach((b: ContentBlock) => {
-            map[b.key] = b;
-          });
-
-          setBlocks(map);
-        }
-
-        // Contact data
-        if (contactRes?.data?.metadata) {
-          setContact(contactRes.data.metadata as ContactInfo);
-          const nepaliMetadata = contactRes.data.translations?.ne?.metadata;
-          if (nepaliMetadata && typeof nepaliMetadata === 'object') setContactNe(nepaliMetadata);
-        } else if (contactRes?.metadata) {
-          setContact(contactRes.metadata as ContactInfo);
-        }
-
-        // Board data
-        const boardData = extractData(boardRes);
-
-        setBoardMembers(
-          boardData.length > 0
-            ? boardData
-            : FALLBACK_BOARD_MEMBERS
-        );
-
-        /*
-         * Employee data
-         *
-         * If server fetching is disabled, the API response is completely
-         * ignored and FALLBACK_EMPLOYEES is always used.
-         */
-        if (USE_SERVER_EMPLOYEES) {
-          const empData = extractData(employeeRes);
-
-          setEmployees(
-            empData.length > 0
-              ? empData
-              : FALLBACK_EMPLOYEES
-          );
-        } else {
-          setEmployees(FALLBACK_EMPLOYEES);
-        }
-
-      } catch (error) {
-        console.error('Unhandled error in AboutPage fetch:', error);
-
-        setBoardMembers(FALLBACK_BOARD_MEMBERS);
-
-        // Always use fallback employees when server fetching is disabled.
-        setEmployees(FALLBACK_EMPLOYEES);
-
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchAllData();
-  }, []);
-
+  const companyDetails = useCompanyDetails();
+  const { data: fetchedAbout, isPending: aboutPending } = useQuery({
+    queryKey: queryKeys.public.about,
+    queryFn: async () => {
+      const [aboutRes, boardRes, employeeRes] = await Promise.all([
+        api.getAbout().catch(() => null),
+        api.getBoardMembers().catch(() => null),
+        api.getPublicTeamMembers().catch(() => null),
+      ]);
+      const extractData = (res: any) => Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+      const blocks: Record<string, ContentBlock> = {};
+      extractData(aboutRes).forEach((block: ContentBlock) => { blocks[block.key] = block; });
+      const board = extractData(boardRes) as BoardMember[];
+      const staff = extractData(employeeRes) as TeamMember[];
+      return {
+        blocks,
+        boardMembers: board,
+        employees: staff,
+      };
+    },
+  });
+  const { data: contactBlock } = useQuery({
+    queryKey: queryKeys.public.contact,
+    queryFn: async () => {
+      const res = await api.getContactInfo();
+      if (!res.success || !res.data) throw new Error('Failed to load contact info');
+      return res.data;
+    },
+  });
+  const blocks = fetchedAbout?.blocks ?? {};
+  const contact = contactBlock?.metadata as ContactInfo | undefined;
+  const nepaliMetadata = contactBlock?.translations?.ne?.metadata;
+  const contactNe = nepaliMetadata && typeof nepaliMetadata === 'object'
+    ? nepaliMetadata as Record<string, unknown> : {};
+  const contactPhones = companyDetails
+    ? companyDetails.contact_numbers.filter(Boolean)
+    : (contact?.phone_cor || contact?.phone || '').split(/\s*\/\s*/).filter(Boolean);
+  const contactEmails = companyDetails
+    ? [companyDetails.primary_email, ...companyDetails.secondary_emails].filter(Boolean)
+    : contact?.email ? [contact.email] : [];
+  const officeLocation = companyDetails?.office_location || (contact ? text(contact.address, contactNe, 'address') : '');
+  const boardMembers = fetchedAbout?.boardMembers ?? [];
+  const employees = fetchedAbout?.employees ?? [];
+  const chairman = boardMembers.find((member) => member.title === 'Executive Chairman');
+  const isLoading = aboutPending;
   return (
     <PublicLayout>
 
@@ -509,14 +306,13 @@ export default function AboutPage() {
           </p>
 
           <h2 className="section-heading">
-            {text(blocks.about_company?.title || 'About PCFL', blocks.about_company?.translations?.ne, 'title')}
+            {text(blocks.about_company?.title || '', blocks.about_company?.translations?.ne, 'title')}
           </h2>
 
           <p className="text-gray-600 leading-relaxed text-lg">
             {isLoading
               ? t('Loading…')
-              : text(blocks.about_company?.content ||
-                'PCFL Ltd. is a trusted manufacturer of high-quality bale silage, dedicated to improving livestock nutrition and supporting sustainable agricultural practices.', blocks.about_company?.translations?.ne, 'content')}
+              : text(blocks.about_company?.content || '', blocks.about_company?.translations?.ne, 'content')}
           </p>
         </div>
       </motion.section>
@@ -542,15 +338,15 @@ export default function AboutPage() {
                 <div className="absolute -top-4 -left-4 w-52 h-64 rounded-2xl" />
 
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-48 h-60 rounded-2xl overflow-hidden shadow-xl">
+                  {chairman?.image_url && <div className="w-48 h-60 rounded-2xl overflow-hidden shadow-xl">
                     <Image
-                      src={IMAGE.chairman}
+                      src={imagekitUrl(chairman.image_url!, 640, 75)}
                       alt="Chairman"
                       width={192}
                       height={240}
                       className="object-cover w-full h-full"
                     />
-                  </div>
+                  </div>}
                 </div>
               </div>
             </motion.div>
@@ -568,8 +364,7 @@ export default function AboutPage() {
               </h2>
 
               <blockquote className="text-gray-700 text-lg leading-relaxed italic border-l-4 border-pcfi-gold-500 pl-6">
-                {text(blocks.chairman_message?.content ||
-                  '"At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions."', blocks.chairman_message?.translations?.ne, 'content')}
+                {text(blocks.chairman_message?.content || '', blocks.chairman_message?.translations?.ne, 'content')}
               </blockquote>
             </motion.div>
 
@@ -608,12 +403,11 @@ export default function AboutPage() {
               </div>
 
               <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">
-                {text(blocks.mission?.title || 'Our Mission', blocks.mission?.translations?.ne, 'title')}
+                {text(blocks.mission?.title || '', blocks.mission?.translations?.ne, 'title')}
               </h3>
 
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                {text(blocks.mission?.content ||
-                  'To produce and deliver high-quality, scientifically formulated and sustainable silage and livestock feed that enhance animal health, productivity and farm profitability while establishing Nepal as atrusted source of premium livestock nutrition products in domestic and international markets.', blocks.mission?.translations?.ne, 'content')}
+                {text(blocks.mission?.content || '', blocks.mission?.translations?.ne, 'content')}
               </p>
             </motion.div>
 
@@ -626,12 +420,11 @@ export default function AboutPage() {
               </div>
 
               <h3 className="font-display text-xl font-bold text-pcfi-gold-300 mb-3">
-                {text(blocks.vision?.title || 'Our Vision', blocks.vision?.translations?.ne, 'title')}
+                {text(blocks.vision?.title || '', blocks.vision?.translations?.ne, 'title')}
               </h3>
 
               <p className="text-pcfi-green-100 leading-relaxed text-sm">
-                {text(blocks.vision?.content ||
-                  'To become a leading and trusted livestock nutrition company from Nepal by transforming dairy and livestock farming through superior nutrition, innovation, quality, sustainability and access to international markets.', blocks.vision?.translations?.ne, 'content')}
+                {text(blocks.vision?.content || '', blocks.vision?.translations?.ne, 'content')}
               </p>
             </motion.div>
 
@@ -708,7 +501,7 @@ export default function AboutPage() {
       )}
 
       {/* Contact Strip */}
-      {contact && (
+      {(contactPhones.length > 0 || contactEmails.length > 0 || officeLocation) && (
         <motion.section
           initial="hidden"
           whileInView="visible"
@@ -728,35 +521,23 @@ export default function AboutPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
 
-              <a
-                href={`tel:${contact.phone}`}
-                className="card p-6 hover:border-pcfi-green-300 flex flex-col items-center text-center transition-transform hover:-translate-y-1"
-              >
+              {contactPhones.length > 0 && <div className="card p-6 flex flex-col items-center text-center">
                 <Phone className="w-6 h-6 text-pcfi-green-600 mb-2" />
+                {contactPhones.map((phone) => <a key={phone} href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="text-sm text-gray-700 hover:text-pcfi-green-700">{phone}</a>)}
+              </div>}
 
-                <span className="text-sm text-gray-700">
-                  {contact.phone}
-                </span>
-              </a>
-
-              <a
-                href={`mailto:${contact.email}`}
-                className="card p-6 hover:border-pcfi-green-300 flex flex-col items-center text-center transition-transform hover:-translate-y-1"
-              >
+              {contactEmails.length > 0 && <div className="card p-6 flex flex-col items-center text-center">
                 <Mail className="w-6 h-6 text-pcfi-green-600 mb-2" />
+                {contactEmails.map((email) => <a key={email} href={`mailto:${email}`} className="text-sm text-gray-700 hover:text-pcfi-green-700 break-all">{email}</a>)}
+              </div>}
 
-                <span className="text-sm text-gray-700">
-                  {contact.email}
-                </span>
-              </a>
-
-              <div className="card p-6 flex flex-col items-center text-center transition-transform hover:-translate-y-1">
+              {officeLocation && <div className="card p-6 flex flex-col items-center text-center transition-transform hover:-translate-y-1">
                 <MapPin className="w-6 h-6 text-pcfi-green-600 mb-2" />
 
                 <span className="text-sm text-gray-700">
-                  {text(contact.address, contactNe, 'address')}
+                  {officeLocation}
                 </span>
-              </div>
+              </div>}
 
             </div>
           </div>

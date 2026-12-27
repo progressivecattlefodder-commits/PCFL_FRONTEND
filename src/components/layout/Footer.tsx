@@ -1,13 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { FaFacebook as Facebook, FaInstagram as Instagram, FaYoutube as Youtube, FaLinkedin as Linkedin } from 'react-icons/fa';
+import { FaFacebook as Facebook, FaInstagram as Instagram, FaYoutube as Youtube, FaLinkedin as Linkedin, FaWhatsapp as Whatsapp, FaTiktok as Tiktok, FaTwitter as Twitter } from 'react-icons/fa';
 import { Phone, MapPin, Mail, ExternalLink } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { ContactInfo } from '@/types';
 import { IMAGE } from '@/lib/assets';
 import { useLanguage } from '@/lib/language-context';
+import { queryKeys } from '@/lib/query-client';
+import { useCompanyDetails } from '@/lib/use-company-details';
+
+const socialIcons = { facebook: Facebook, instagram: Instagram, youtube: Youtube, linkedin: Linkedin, whatsapp: Whatsapp, tiktok: Tiktok, twitter: Twitter };
 
 const defaultContact: ContactInfo = {
   phone: '+977-9714503903',
@@ -28,18 +32,35 @@ const defaultContact: ContactInfo = {
 
 export default function Footer() {
   const { t, text } = useLanguage();
-  const [contact, setContact] = useState<ContactInfo>(defaultContact);
-  const [contactNe, setContactNe] = useState<Record<string, unknown>>({});
-
-  useEffect(() => {
-    api.getContactInfo().then((res) => {
-      if (res.success && res.data?.metadata) {
-        setContact(res.data.metadata as ContactInfo);
-        const nepaliMetadata = res.data.translations?.ne?.metadata;
-        if (nepaliMetadata && typeof nepaliMetadata === 'object') setContactNe(nepaliMetadata);
-      }
-    }).catch(() => {});
-  }, []);
+  const companyDetails = useCompanyDetails();
+  const { data: contactBlock } = useQuery({
+    queryKey: queryKeys.public.contact,
+    queryFn: async () => {
+      const res = await api.getContactInfo();
+      if (!res.success || !res.data) throw new Error('Failed to load contact info');
+      return res.data;
+    },
+  });
+  const contact = (contactBlock?.metadata as ContactInfo | undefined) ?? defaultContact;
+  const nepaliMetadata = contactBlock?.translations?.ne?.metadata;
+  const contactNe = nepaliMetadata && typeof nepaliMetadata === 'object'
+    ? nepaliMetadata as Record<string, unknown> : {};
+  const corporatePhones = companyDetails
+    ? companyDetails.contact_numbers.filter(Boolean)
+    : contact.phone_cor.split(/\s*\/\s*/).filter(Boolean);
+  const emails = companyDetails
+    ? [companyDetails.primary_email, ...companyDetails.secondary_emails].filter(Boolean)
+    : [contact.email].filter(Boolean);
+  const socialLinks = companyDetails?.social_links ?? contact.social;
+  const corporateAddress = companyDetails?.office_location
+    ? companyDetails.office_location
+    : text(contact.address_cor, contactNe, 'address_cor');
+  const corporateMapUrl = companyDetails?.office_location
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(companyDetails.office_location)}`
+    : 'https://www.google.com/maps/place/Progressive+Cattle+Fodder+Industries+Ltd./@27.7682543,85.3554121,19.05z/data=!4m6!3m5!1s0x39eb1d3e25f1d671:0x5d5ede4aa1c515cb!8m2!3d27.768127!4d85.3561194!16s%2Fg%2F11zhfrwlht?entry=ttu';
+  const corporateMapEmbedUrl = companyDetails?.office_location
+    ? `https://maps.google.com/maps?q=${encodeURIComponent(companyDetails.office_location)}&output=embed`
+    : 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3530.4!2d85.3561194!3d27.768127!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1d3e25f1d671%3A0x5d5ede4aa1c515cb!2sProgressive%20Cattle%20Fodder%20Industries%20Ltd.!5e0!3m2!1sen!2snp!4v1700000000000';
 
   return (
     <footer className="bg-pcfi-green-800 text-white border-t border-pcfi-green-700/50">
@@ -71,24 +92,22 @@ export default function Footer() {
             <div>
               <p className="text-xs text-pcfi-green-300 font-semibold mb-2">{t('Connect With Us')}</p>
               <div className="flex gap-2">
-                {[
-                  { icon: Facebook, href: contact.social.facebook },
-                  { icon: Instagram, href: contact.social.instagram },
-                  { icon: Youtube, href: contact.social.youtube },
-                  { icon: Linkedin, href: contact.social.linkedin },
-                ].map((item, idx) => 
-                  item.href && item.href !== '#' ? (
+                {Object.entries(socialLinks).map(([platform, href]) => {
+                  const Icon = socialIcons[platform as keyof typeof socialIcons] ?? ExternalLink;
+                  return /^https?:\/\//i.test(href) ? (
                     <a 
-                      key={idx}
-                      href={item.href} 
+                      key={platform}
+                      href={href}
                       target="_blank" 
                       rel="noopener noreferrer"
+                      aria-label={platform}
+                      title={platform}
                       className="w-8 h-8 bg-pcfi-green-700/80 hover:bg-pcfi-gold-500 hover:text-pcfi-green-900 rounded-full flex items-center justify-center transition-all duration-200 shadow-sm"
                     >
-                      <item.icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4" />
                     </a>
-                  ) : null
-                )}
+                  ) : null;
+                })}
               </div>
             </div>
           </div>
@@ -127,15 +146,15 @@ export default function Footer() {
               {/* Corporate Office Info */}
               <div>
                 <p className="text-xs font-semibold text-pcfi-gold-300 uppercase tracking-wide">{t('Corporate Office')}</p>
-                <div className="flex items-start gap-2.5 mt-1 text-pcfi-green-200">
-                  <Phone className="w-4 h-4 text-pcfi-gold-400 shrink-0 mt-0.5" />
-                  <a href={`tel:${contact.phone_cor}`} className="hover:text-white transition-colors text-xs">
-                    {contact.phone_cor}
-                  </a>
-                </div>
+                {corporatePhones.map((phone) => (
+                  <div key={phone} className="flex items-start gap-2.5 mt-1 text-pcfi-green-200">
+                    <Phone className="w-4 h-4 text-pcfi-gold-400 shrink-0 mt-0.5" />
+                    <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="hover:text-white transition-colors text-xs">{phone}</a>
+                  </div>
+                ))}
                 <div className="flex items-start gap-2.5 mt-1 text-pcfi-green-200">
                   <MapPin className="w-4 h-4 text-pcfi-gold-400 shrink-0 mt-0.5" />
-                  <span className="text-xs">{text(contact.address_cor, contactNe, 'address_cor')}</span>
+                  <span className="text-xs">{corporateAddress}</span>
                 </div>
               </div>
 
@@ -155,12 +174,14 @@ export default function Footer() {
               </div>
 
               {/* Email */}
-              <div className="pt-2 border-t border-pcfi-green-700/50 flex items-center gap-2.5 text-pcfi-green-200">
-                <Mail className="w-4 h-4 text-pcfi-gold-400 shrink-0" />
-                <a href={`mailto:${contact.email}`} className="hover:text-white transition-colors text-xs truncate">
-                  {contact.email}
-                </a>
-              </div>
+              {emails.length > 0 && <div className="pt-2 border-t border-pcfi-green-700/50 space-y-1.5">
+                {emails.map((email) => (
+                  <div key={email} className="flex items-center gap-2.5 text-pcfi-green-200">
+                    <Mail className="w-4 h-4 text-pcfi-gold-400 shrink-0" />
+                    <a href={`mailto:${email}`} className="hover:text-white transition-colors text-xs break-all">{email}</a>
+                  </div>
+                ))}
+              </div>}
             </div>
           </div>
 
@@ -175,7 +196,7 @@ export default function Footer() {
               <div className="flex justify-between items-center mb-1.5 px-1">
                 <span className="text-xs font-semibold text-pcfi-gold-300">{t('Corporate Office')}</span>
                 <a 
-                  href="https://www.google.com/maps/place/Progressive+Cattle+Fodder+Industries+Ltd./@27.7682543,85.3554121,19.05z/data=!4m6!3m5!1s0x39eb1d3e25f1d671:0x5d5ede4aa1c515cb!8m2!3d27.768127!4d85.3561194!16s%2Fg%2F11zhfrwlht?entry=ttu" 
+                  href={corporateMapUrl}
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="text-[10px] text-pcfi-green-200 hover:text-pcfi-gold-400 flex items-center gap-0.5 transition-colors"
@@ -186,7 +207,7 @@ export default function Footer() {
               <div className="overflow-hidden rounded-lg h-24 w-full relative border border-pcfi-green-700">
                 <iframe
                   title={t('Corporate Office Location')}
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3530.4!2d85.3561194!3d27.768127!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39eb1d3e25f1d671%3A0x5d5ede4aa1c515cb!2sProgressive%20Cattle%20Fodder%20Industries%20Ltd.!5e0!3m2!1sen!2snp!4v1700000000000"
+                  src={corporateMapEmbedUrl}
                   width="100%"
                   height="100%"
                   style={{ border: 0 }}
