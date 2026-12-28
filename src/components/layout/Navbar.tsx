@@ -7,16 +7,17 @@ import { Menu, X, ChevronDown } from 'lucide-react';
 import { clsx } from 'clsx';
 import { IMAGE } from '@/lib/assets';
 import { useLanguage } from '@/lib/language-context';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { queryKeys } from '@/lib/query-client';
+import type { Category } from '@/types';
 
 const navLinks = [
   { label: 'Home', href: '/' },
   {
     label: 'Products and Services',
     href: '/products',
-    children: [
-      { label: 'Maize Silage', href: '/products/maize-silage' },
-      { label: 'Mash Cattle Feed', href: '/products/mash-cattle-feed' },
-    ],
+    children: true,
   },
   { label: 'Gallery', href: '/gallery' },
   { label: 'About Us', href: '/about' },
@@ -27,6 +28,14 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const { language, setLanguage, t } = useLanguage();
+  const { data: categories = [] } = useQuery({
+    queryKey: queryKeys.public.productCategories,
+    queryFn: async (): Promise<Category[]> => {
+      const res = await api.getPublicCategories('product');
+      if (!res.success || !Array.isArray(res.data)) throw new Error('Failed to load product categories');
+      return res.data;
+    },
+  });
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -81,13 +90,13 @@ export default function Navbar() {
                   </Link>
                   {activeDropdown === link.label && (
                     <div className="absolute top-full left-0 bg-white shadow-xl rounded-lg overflow-hidden min-w-48 py-1">
-                      {link.children.map((child) => (
+                      {categories.map((category) => (
                         <Link
-                          key={child.label}
-                          href={child.href}
+                          key={category.id}
+                          href={`/products?category=${encodeURIComponent(category.id)}`}
                           className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-pcfi-green-50 hover:text-pcfi-green-700 transition-colors"
                         >
-                          {t(child.label)}
+                          {t(category.name)}
                         </Link>
                       ))}
                     </div>
@@ -152,14 +161,14 @@ export default function Navbar() {
                 </Link>
                 {link.children && (
                   <div className="pl-4 space-y-1">
-                    {link.children.map((child) => (
+                    {categories.map((category) => (
                       <Link
-                        key={child.label}
-                        href={child.href}
+                        key={category.id}
+                        href={`/products?category=${encodeURIComponent(category.id)}`}
                         className="block text-pcfi-green-200 hover:text-white py-1.5 text-sm"
                         onClick={() => setIsOpen(false)}
                       >
-                        {t(child.label)}
+                        {t(category.name)}
                       </Link>
                     ))}
                   </div>

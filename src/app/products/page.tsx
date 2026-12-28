@@ -1,38 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import ImageKitImage from '@/components/ui/ImageKitImage';
+import ProductImage from '@/components/ui/ProductImage';
 import Link from 'next/link';
 import { CheckCircle, ArrowRight } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import type { Category, Product } from '@/types';
-import IMAGE from '@/lib/assets';
-import { publicProductsSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
 import { queryKeys } from '@/lib/query-client';
 
-// Differentiates products based on slug or name, not just generic category
-const getProductImage = (product: Product, index: number) => {
-  if (product.image_url) return product.image_url;
-
-  const identifier = `${product.slug || ''} ${product.name || ''}`.toLowerCase();
-
-  if (identifier.includes('silage') || identifier.includes('bale')) {
-    return IMAGE.product[1];
-  }
-  if (identifier.includes('mash') || identifier.includes('cow') || identifier.includes('feed')) {
-    return IMAGE.product[2];
-  }
-
-  // Fallback indexing
-  const imageKey = (index % 2) + 1;
-  return IMAGE.product[imageKey as 1 | 2] || IMAGE.product[1];
-};
-
-export default function ProductsPage() {
+function ProductsPageContent() {
   const { language, t, text } = useLanguage();
+  const searchParams = useSearchParams();
   const { data: fetchedProducts, isPending } = useQuery({
     queryKey: queryKeys.public.products,
     queryFn: async (): Promise<Product[]> => {
@@ -41,8 +23,8 @@ export default function ProductsPage() {
       return res.data;
     },
   });
-  const products = fetchedProducts ?? publicProductsSnapshot;
-  const isLoading = isPending && publicProductsSnapshot.length === 0;
+  const products = fetchedProducts ?? [];
+  const isLoading = isPending;
   const { data: fetchedCategories } = useQuery({
     queryKey: queryKeys.public.productCategories,
     queryFn: async (): Promise<Category[]> => {
@@ -51,7 +33,7 @@ export default function ProductsPage() {
       return res.data;
     },
   });
-  const [activeCategory, setActiveCategory] = useState('All');
+  const activeCategory = searchParams.get('category') ?? 'All';
 
   const categories = fetchedCategories ?? Array.from(new Set(products.map((p) => p.category).filter(Boolean)))
     .map((name) => ({ id: name, name }));
@@ -81,18 +63,18 @@ export default function ProductsPage() {
       <div className="bg-white sticky top-16 z-30 border-b border-gray-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex gap-2 py-3 overflow-x-auto">
-            <button
-              onClick={() => setActiveCategory('All')}
-              aria-pressed={currentCategory === 'All'}
+            <Link
+              href="/products"
+              aria-current={currentCategory === 'All' ? 'page' : undefined}
               className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${currentCategory === 'All' ? 'bg-pcfi-green-700 text-white' : 'text-gray-600 hover:bg-gray-100'}`}
             >
               {t('All')}
-            </button>
+            </Link>
             {categories.map((cat) => (
-              <button
+              <Link
                 key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                aria-pressed={currentCategory === cat.id}
+                href={`/products?category=${encodeURIComponent(cat.id)}`}
+                aria-current={currentCategory === cat.id ? 'page' : undefined}
                 className={`whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
                   currentCategory === cat.id
                     ? 'bg-pcfi-green-700 text-white'
@@ -100,7 +82,7 @@ export default function ProductsPage() {
                 }`}
               >
                 {t(cat.name)}
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -135,12 +117,11 @@ export default function ProductsPage() {
                 >
                   <div className={idx % 2 === 1 ? 'lg:order-2' : ''}>
                     <div className="relative h-72 rounded-2xl overflow-hidden shadow-xl">
-                      <ImageKitImage
-                        src={getProductImage(product, idx)}
+                      <ProductImage
+                        src={product.image_url}
                         widths={[360, 560, 760, 960, 1200]}
                         quality={68}
                         alt={text(product.name, product.translations?.ne, 'name')}
-                        fill
                         priority={idx === 0}
                         sizes="(max-width: 1023px) calc(100vw - 32px), 600px"
                         className="object-cover"
@@ -183,4 +164,8 @@ export default function ProductsPage() {
       </div>
     </PublicLayout>
   );
+}
+
+export default function ProductsPage() {
+  return <Suspense fallback={null}><ProductsPageContent /></Suspense>;
 }
