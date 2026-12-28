@@ -102,8 +102,8 @@ export default function AdminUsersPage() {
       toast.error('All fields are required');
       return;
     }
-    if (createForm.password.length < 12) {
-      toast.error('Password must be at least 12 characters');
+    if (createForm.password.length < 8) {
+      toast.error('Password must be at least 8 characters');
       return;
     }
     setSaving(true);
@@ -158,8 +158,8 @@ export default function AdminUsersPage() {
   };
 
   const handlePasswordReset = async () => {
-    if (!editingId || newPassword.length < 12) {
-      toast.error('Password must be at least 12 characters');
+    if (!editingId || newPassword.length < 8) {
+      toast.error('Password must be at least 8 characters');
       return;
     }
     setSaving(true);
@@ -404,7 +404,7 @@ export default function AdminUsersPage() {
               type="password"
               value={createForm.password}
               onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
-              placeholder="Min. 12 characters"
+              placeholder="Min. 8 characters"
             />
           </div>
           <p className="text-sm text-gray-500">New accounts receive the Admin role with full access.</p>
@@ -498,7 +498,7 @@ export default function AdminUsersPage() {
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Min. 12 characters"
+              placeholder="Min. 8 characters"
             />
           </div>
           <div className="modal-actions">

@@ -137,7 +137,7 @@ export default function Footer() {
           </div>
 
           {/* Column 3: Direct Contact Information */}
-          <div className="space-y-4">
+          <div id="contact-details" className="space-y-4 scroll-mt-20">
             <h3 className="font-display font-bold text-pcfi-gold-400 text-sm uppercase tracking-wider mb-4 border-b border-pcfi-green-700 pb-2">
               {t('Contact Details')}
             </h3>

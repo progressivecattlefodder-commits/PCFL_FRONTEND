@@ -2,40 +2,21 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
-import ImageKitImage from '@/components/ui/ImageKitImage';
+import ProductImage from '@/components/ui/ProductImage';
 import Link from 'next/link';
 import { CheckCircle, ArrowLeft, Phone, ArrowRight } from 'lucide-react';
 import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import { Product } from '@/types';
-import IMAGE from '@/lib/assets';
-import { publicProductsSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
 import { queryKeys } from '@/lib/query-client';
 import { useCompanyDetails } from '@/lib/use-company-details';
-
-const getProductImage = (product: Product, index: number = 0) => {
-  if (product.image_url) return product.image_url;
-
-  const identifier = `${product.slug || ''} ${product.name || ''}`.toLowerCase();
-
-  if (identifier.includes('silage') || identifier.includes('bale')) {
-    return IMAGE.product[1];
-  }
-  if (identifier.includes('mash') || identifier.includes('cow') || identifier.includes('feed')) {
-    return IMAGE.product[2];
-  }
-
-  const imageKey = (index % 2) + 1;
-  return IMAGE.product[imageKey as 1 | 2] || IMAGE.product[1];
-};
 
 export default function ProductDetailPage() {
   const { language, t, text } = useLanguage();
   const companyDetails = useCompanyDetails();
   const params = useParams();
   const slug = params?.slug as string;
-  const initialProduct = publicProductsSnapshot.find((item) => item.slug === slug) ?? null;
   const { data: fetchedProduct, isPending } = useQuery({
     queryKey: queryKeys.public.product(slug),
     enabled: Boolean(slug),
@@ -52,10 +33,10 @@ export default function ProductDetailPage() {
       return res.data;
     },
   });
-  const product = fetchedProduct === null ? null : fetchedProduct ?? initialProduct;
-  const related = (fetchedProducts ?? publicProductsSnapshot)
+  const product = fetchedProduct;
+  const related = (fetchedProducts ?? [])
     .filter((item) => item.slug !== slug).slice(0, 3);
-  const isLoading = isPending && !initialProduct;
+  const isLoading = isPending;
   const notFound = !isPending && !product;
   const contactPhone = companyDetails ? companyDetails.contact_numbers.find(Boolean) : '01 5930425';
 
@@ -114,12 +95,11 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           <div className="relative h-80 lg:h-[28rem] rounded-2xl overflow-hidden shadow-xl">
-            <ImageKitImage
-              src={getProductImage(product)}
+            <ProductImage
+              src={product.image_url}
               widths={[360, 560, 760, 960, 1200, 1440]}
               quality={72}
               alt={text(product.name, product.translations?.ne, 'name')}
-              fill
               priority
               sizes="(max-width: 1023px) calc(100vw - 32px), 600px"
               className="object-cover"
@@ -178,12 +158,11 @@ export default function ProductDetailPage() {
               {related.map((p, idx) => (
                 <Link key={p.id} href={`/products/${p.slug}`} className="card group">
                   <div className="relative h-44 overflow-hidden">
-                    <ImageKitImage
-                      src={getProductImage(p, idx)}
+                    <ProductImage
+                      src={p.image_url}
                       widths={[320, 480, 640, 800, 960]}
                       quality={65}
                       alt={text(p.name, p.translations?.ne, 'name')}
-                      fill
                       sizes="(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) calc((100vw - 56px) / 2), 400px"
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                     />

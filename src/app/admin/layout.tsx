@@ -1,39 +1,59 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, Image, FileText, Users,
-  Settings, LogOut, Menu, X, Leaf, ChevronRight,
-  Bell
-} from 'lucide-react';
-import { clsx } from 'clsx';
-import toast from 'react-hot-toast';
-import { useAuth } from '@/lib/auth-context';
-import { QrCode as QrIcon } from 'lucide-react';
+  LayoutDashboard,
+  Package,
+  Image,
+  FileText,
+  Users,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Leaf,
+  ChevronRight,
+  Bell,
+} from "lucide-react";
+import { clsx } from "clsx";
+import toast from "react-hot-toast";
+import { useAuth } from "@/lib/auth-context";
+import { QrCode as QrIcon } from "lucide-react";
 
 const navItems = [
-  { label: 'Dashboard',     href: '/admin/dashboard',     icon: LayoutDashboard },
-  { label: 'Products',      href: '/admin/products',      icon: Package },
-  { label: 'Product Categories', href: '/admin/product-categories', icon: Package },
-  { label: 'Dynamic QR',    href: '/admin/qr-code',       icon: QrIcon },
-  { label: 'Gallery',       href: '/admin/gallery',       icon: Image },
-  { label: 'Gallery Categories', href: '/admin/gallery-categories', icon: Image },
-  { label: 'Content',       href: '/admin/content',       icon: FileText },
-  { label: 'Board Members', href: '/admin/board-members', icon: Users },
-  { label: 'Team Members',  href: '/admin/team-members',  icon: Users },
-  { label: 'Users',         href: '/admin/users',         icon: Users },
-  { label: 'Settings',      href: '/admin/settings',      icon: Settings },
-  
+  { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Products", href: "/admin/products", icon: Package },
+  {
+    label: "Product Categories",
+    href: "/admin/product-categories",
+    icon: Package,
+  },
+  // { label: 'Dynamic QR',    href: '/admin/qr-code',       icon: QrIcon },
+  { label: "Gallery", href: "/admin/gallery", icon: Image },
+  {
+    label: "Gallery Categories",
+    href: "/admin/gallery-categories",
+    icon: Image,
+  },
+  { label: "Content", href: "/admin/content", icon: FileText },
+  { label: "Board Members", href: "/admin/board-members", icon: Users },
+  { label: "Team Members", href: "/admin/team-members", icon: Users },
+  { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 const roleColors: Record<string, string> = {
-  superadmin: 'bg-purple-100 text-purple-700',
-  admin:      'bg-pcfi-green-100 text-pcfi-green-700',
+  superadmin: "bg-purple-100 text-purple-700",
+  admin: "bg-pcfi-green-100 text-pcfi-green-700",
 };
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -41,7 +61,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      router.replace('/auth/login');
+      router.replace("/auth/login");
     }
   }, [isLoading, isAuthenticated, router]);
 
@@ -52,8 +72,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const handleLogout = async () => {
     await logout();
-    toast.success('Logged out');
-    router.push('/auth/login');
+    toast.success("Logged out");
+    router.push("/auth/login");
   };
 
   if (isLoading) {
@@ -82,8 +102,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <p className="text-pcfi-green-300 text-xs">Control Panel</p>
           </div>
         </div>
-        <button 
-          onClick={() => setSidebarOpen(false)} 
+        <button
+          onClick={() => setSidebarOpen(false)}
           className="lg:hidden p-1 rounded-lg text-pcfi-green-300 hover:text-white"
           aria-label="Close menu"
         >
@@ -94,24 +114,34 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
         {navItems.map(({ label, href, icon: Icon }) => {
-          const active = href === '/admin/dashboard' 
-            ? pathname === href 
-            : pathname === href || pathname.startsWith(href + '/');
+          const active =
+            href === "/admin/dashboard"
+              ? pathname === href
+              : pathname === href || pathname.startsWith(href + "/");
 
           return (
             <Link
               key={href}
               href={href}
               className={clsx(
-                'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group',
+                "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group",
                 active
-                  ? 'bg-pcfi-gold-500 text-pcfi-white text-sm translate-x-1'
-                  : 'text-pcfi-green-200 font-bold hover:bg-pcfi-green-800 hover:text-white hover:translate-x-0.5'
+                  ? "bg-pcfi-gold-500 text-pcfi-white text-sm translate-x-1"
+                  : "text-pcfi-green-200 font-bold hover:bg-pcfi-green-800 hover:text-white hover:translate-x-0.5",
               )}
             >
-              <Icon className={clsx('w-4 h-4 shrink-0 transition-colors', active ? 'text-pcfi-white' : 'text-pcfi-green-400 group-hover:text-pcfi-gold-400')} />
+              <Icon
+                className={clsx(
+                  "w-4 h-4 shrink-0 transition-colors",
+                  active
+                    ? "text-pcfi-white"
+                    : "text-pcfi-green-400 group-hover:text-pcfi-gold-400",
+                )}
+              />
               {label}
-              {active && <ChevronRight className="w-3 h-3 ml-auto text-pcfi-gold-400" />}
+              {active && (
+                <ChevronRight className="w-3 h-3 ml-auto text-pcfi-gold-400" />
+              )}
             </Link>
           );
         })}
@@ -121,12 +151,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="px-3 py-4 border-t border-pcfi-green-700">
         <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-pcfi-green-800 mb-2">
           <div className="w-8 h-8 bg-pcfi-gold-500 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0">
-            {user?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+            {user?.full_name?.charAt(0)?.toUpperCase() || "U"}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">{user?.full_name || 'Admin User'}</p>
-            <span className={clsx('text-xs px-1.5 py-0.5 rounded-full font-medium', roleColors[user?.role || 'admin'])}>
-              {user?.role || 'admin'}
+            <p className="text-sm font-medium text-white truncate">
+              {user?.full_name || "Admin User"}
+            </p>
+            <span
+              className={clsx(
+                "text-xs px-1.5 py-0.5 rounded-full font-medium",
+                roleColors[user?.role || "admin"],
+              )}
+            >
+              {user?.role || "admin"}
             </span>
           </div>
         </div>
@@ -151,7 +188,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile sidebar overlay with smooth fade */}
       {sidebarOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex transition-opacity duration-200 ease-in-out">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setSidebarOpen(false)}
+          />
           <div className="relative z-10 transition-transform duration-300 ease-out">
             <SidebarContent />
           </div>
@@ -172,15 +212,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
           {/* Breadcrumb */}
           <div className="flex items-center gap-1 text-sm text-gray-500 flex-1 min-w-0">
-            <Link href="/admin/dashboard" className="hover:text-pcfi-green-700 shrink-0">Admin</Link>
+            <Link
+              href="/admin/dashboard"
+              className="hover:text-pcfi-green-700 shrink-0"
+            >
+              Admin
+            </Link>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
             <span className="text-gray-900 font-medium truncate capitalize">
-              {pathname.split('/').filter(Boolean).slice(1).join(' › ')}
+              {pathname.split("/").filter(Boolean).slice(1).join(" › ")}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <button className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 relative" aria-label="Notifications">
+            <button
+              className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 relative"
+              aria-label="Notifications"
+            >
               <Bell className="w-5 h-5" />
             </button>
             <Link
@@ -195,7 +243,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Page content with keyed transition container */}
         <main className="flex-1 overflow-y-auto">
-          <div key={pathname} className="animate-fade-in-up transition-all duration-300">
+          <div
+            key={pathname}
+            className="animate-fade-in-up transition-all duration-300"
+          >
             {children}
           </div>
         </main>

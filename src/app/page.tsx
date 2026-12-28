@@ -9,10 +9,10 @@ import PublicLayout from '@/components/layout/PublicLayout';
 import { api } from '@/lib/api';
 import { HeroSection, Product } from '@/types';
 import IMAGE from '@/lib/assets';
-import { publicHeroSnapshot, publicProductsSnapshot } from '@/lib/public-snapshot';
+import { publicHeroSnapshot } from '@/lib/public-snapshot';
 import { useLanguage } from '@/lib/language-context';
 import { queryKeys } from '@/lib/query-client';
-import ImageKitImage from '@/components/ui/ImageKitImage';
+import ProductImage from '@/components/ui/ProductImage';
 
 // Extend Window interface to recognize the YouTube IFrame API
 declare global {
@@ -21,22 +21,6 @@ declare global {
     onYouTubeIframeAPIReady: () => void;
   }
 }
-
-const getProductImage = (product: Product, index: number) => {
-  if (product.image_url) return product.image_url;
-
-  const identifier = `${product.slug || ''} ${product.name || ''}`.toLowerCase();
-
-  if (identifier.includes('silage') || identifier.includes('bale')) {
-    return IMAGE.product[1];
-  }
-  if (identifier.includes('mash') || identifier.includes('cow') || identifier.includes('feed')) {
-    return IMAGE.product[2];
-  }
-
-  const imageKey = (index % 2) + 1;
-  return IMAGE.product[imageKey as 1 | 2] || IMAGE.product[1];
-};
 
 function HeroBackgroundVideo() {
   const playerRef = useRef<any>(null);
@@ -123,13 +107,13 @@ export default function HomePage() {
     },
   });
   const hero = fetchedHero ?? publicHeroSnapshot;
-  const products = fetchedProducts ?? publicProductsSnapshot;
+  const products = fetchedProducts ?? [];
   const chairmanMsg = chairmanData?.content
     ? chairmanData.content.replace(/\s*[—–-]\s*Mr\.\s*Gopal Thapa\.?$/i, '').trim()
     : '“At PCFL, we are driven by a mission to empower farmers with sustainable, high-quality fodder solutions.”';
   const chairmanMsgNe = typeof chairmanData?.translations?.ne?.content === 'string'
     ? chairmanData.translations.ne.content : '';
-  const isLoading = productsPending && publicProductsSnapshot.length === 0;
+  const isLoading = productsPending;
   const [activeCategory, setActiveCategory] = useState('All');
 
   const categories = ['All', ...Array.from(new Set(products.map((p) => p.category)))];
@@ -160,7 +144,7 @@ export default function HomePage() {
               {text(hero.description, hero.translations?.ne, 'description')}
             </p>
             <div className="flex flex-wrap gap-4">
-              <Link href={hero.primary_cta_link} className="btn-primary">
+              <Link href="#contact-details" className="btn-primary">
                 <Phone className="w-4 h-4" />
                 {text(hero.primary_cta_text, hero.translations?.ne, 'primary_cta_text')}
               </Link>
@@ -248,12 +232,11 @@ export default function HomePage() {
                   className="bg-white rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 flex flex-col"
                 >
                   <div className="relative h-56 w-full bg-gray-100">
-                    <ImageKitImage
-                      src={getProductImage(product, idx)}
+                    <ProductImage
+                      src={product.image_url}
                       widths={[320, 480, 640, 800, 960]}
                       quality={65}
                       alt={text(product.name, product.translations?.ne, 'name')}
-                      fill
                       sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) calc((100vw - 56px) / 2), 400px"
                       className="object-cover"
                     />
