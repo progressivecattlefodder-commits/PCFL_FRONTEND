@@ -416,6 +416,16 @@ class ApiClient {
     return response.data;
   }
 
+  async getBoardMemberOrder(): Promise<ApiResponse<BoardMember[]>> {
+    const response = await this.client.get('/api/admin/board_members/order');
+    return response.data;
+  }
+
+  async reorderBoardMembers(ids: string[]): Promise<ApiResponse<{ ids: string[] }>> {
+    const response = await this.client.put('/api/admin/board_members/order', { ids });
+    return response.data;
+  }
+
   async createBoardMember(
     data: ApiData
   ) {
@@ -458,6 +468,16 @@ class ApiClient {
 
   async getAdminTeamMembers(params: PageRequest): Promise<PaginatedResponse<TeamMember>> {
     const response = await this.client.get('/api/admin/team_members', { params });
+    return response.data;
+  }
+
+  async getTeamMemberOrder(): Promise<ApiResponse<TeamMember[]>> {
+    const response = await this.client.get('/api/admin/team_members/order');
+    return response.data;
+  }
+
+  async reorderTeamMembers(ids: string[]): Promise<ApiResponse<{ ids: string[] }>> {
+    const response = await this.client.put('/api/admin/team_members/order', { ids });
     return response.data;
   }
 

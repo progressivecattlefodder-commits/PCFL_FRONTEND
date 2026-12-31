@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Eye, EyeOff, Edit, Trash2 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
@@ -11,6 +11,7 @@ import { getImageUploadError } from '@/lib/upload-validation';
 import { usePendingImage } from '@/lib/use-pending-image';
 import { queryKeys, refreshAdminData } from '@/lib/query-client';
 import Pagination, { defaultPagination } from '@/components/admin/Pagination';
+import MemberOrderEditor from '@/components/admin/MemberOrderEditor';
 import { imagekitUrl } from '@/lib/imagekit-url';
 
 interface TeamMember {
@@ -83,6 +84,13 @@ export default function AdminTeamMembersPage() {
   const [saveError, setSaveError] = useState('');
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [deleteId, setDeleteId] = useState<string | number | null>(null);
+  const [isReordering, setIsReordering] = useState(false);
+  const loadOrder = useCallback(() => api.getTeamMemberOrder(), []);
+  const saveOrder = useCallback((ids: string[]) => api.reorderTeamMembers(ids), []);
+  const finishOrder = async () => {
+    await refreshAdminData(queryClient, queryKeys.admin.teamMembers);
+    setIsReordering(false);
+  };
 
   // Form State
   const [formData, setFormData] = useState({
@@ -229,14 +237,18 @@ export default function AdminTeamMembersPage() {
           <h1 className="font-display text-2xl font-bold text-gray-900">Team Members</h1>
           <p className="text-sm text-gray-500 mt-1">{pagination.total} total members</p>
         </div>
-        <button
-          onClick={() => handleOpenModal()}
-          className="inline-flex items-center gap-2 bg-pcfi-green-700 hover:bg-pcfi-green-800 text-white font-medium px-4 py-2.5 rounded-xl transition-colors shadow-sm"
-        >
-          <Plus className="w-4 h-4" /> Add Team Member
-        </button>
+        {!isReordering && <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setIsReordering(true)} className="rounded-xl border border-pcfi-green-700 px-4 py-2.5 font-medium text-pcfi-green-700 hover:bg-pcfi-green-50">Change Order</button>
+          <button
+            onClick={() => handleOpenModal()}
+            className="inline-flex items-center gap-2 bg-pcfi-green-700 hover:bg-pcfi-green-800 text-white font-medium px-4 py-2.5 rounded-xl transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" /> Add Team Member
+          </button>
+        </div>}
       </div>
 
+      {isReordering ? <MemberOrderEditor load={loadOrder} save={saveOrder} onCancel={() => setIsReordering(false)} onSaved={finishOrder} /> : <>
       {/* Search Input */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
         <div className="relative max-w-md">
@@ -332,6 +344,7 @@ export default function AdminTeamMembersPage() {
           </div>
         )}
       </div>
+      </>}
 
       {/* Modal Form */}
       <Modal open={isModalOpen} onClose={() => { if (!isSaving) setIsModalOpen(false); }} title={editingMember ? 'Edit Team Member' : 'Add Team Member'} size="lg">
